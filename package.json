@@ -7,15 +7,17 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "scripts": {
-    "dev": "vite build --watch",
-    "build": "vite build",
-    "typecheck": "tsc --noEmit && tsc --project src/core/tsconfig.json",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "check": "npm run typecheck && npm test && npm run build"
-  },
+"scripts": {
+  "dev": "vite build --watch",
+  "build": "vite build",
+  "typecheck": "tsc --noEmit && tsc --project src/core/tsconfig.json",
+  "test": "vitest run",
+  "test:watch": "vitest",
+  "lint": "biome check src tests",
+  "check": "npm run lint && npm run typecheck && npm test && npm run build"
+},
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@types/node": "^22.20.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
