@@ -16,7 +16,10 @@ A Necoz community project: **Small. Simple. Useful.**
 - **Best-effort & non-blocking:** Native paste lands in the editor immediately without blocking typing or submission. Subsequent manual edits are not scanned.
 - **Native undo/redo after redaction:** Replacing text via **Redact** (e.g., `[REDACTED_GITHUB_PAT]`, `[REDACTED_OPENAI_KEY]`, `[REDACTED_AWS_KEY]`) resets the textarea's native undo/redo stack in tested Chromium/Edge behavior (`Ctrl+Z` / `Ctrl+Y` do not revert redaction or restore the pasted token).
 - **Browser validation status:** Manually verified on **Microsoft Edge `158.0.4370.45` (64-bit)** on a live GitHub Issue editor. Google Chrome and other browsers have not yet been manually validated.
-- **Redaction is not revocation:** Redacting a token in a text box does **not** revoke it on GitHub. If a real token was exposed or submitted, revoke and rotate it immediately in GitHub Settings.
+- **Redaction is not revocation:** Redacting a token in a text box does **not** revoke it. If a real credential was exposed or submitted, revoke or rotate it with the provider that issued it:
+  - **GitHub PAT (`ghp_`, `github_pat_`):** delete the token in GitHub Settings > Developer settings > Personal access tokens, then create a new one if you still need it.
+  - **OpenAI API key (`sk-...`):** revoke the key in your OpenAI [Security settings](https://platform.openai.com/settings/profile/security) and create a new one.
+  - **AWS Access Key ID (`AKIA...`):** an ID is not the secret access key, and detecting an ID does not show that the secret was exposed too. If the key pair may have been exposed, make the access key inactive in the IAM console (Users > the user > Security credentials), replace it, and review CloudTrail for use you do not recognize.
 
 ## Development
 
@@ -55,7 +58,7 @@ SafePaste is designed around strict privacy and safety requirements:
 - **No Network Requests:** SafePaste initiates zero outbound network traffic, telemetry, analytics, or external API calls.
 - **No Persistent Storage:** No storage permissions, cookies, `localStorage`, or `chrome.storage`. All operations run in transient memory with a 60-second session TTL.
 - **Zero Secret Retention:** Downstream finding data structures and UI never retain or render raw secrets in the DOM, using fixed-width masks (`ghp_••••••••`).
-- **Best-Effort & Non-Blocking:** Native paste is unhindered; detection is best-effort. Redacting text in a form field does not revoke a compromised credential on GitHub.
+- **Best-Effort & Non-Blocking:** Native paste is unhindered; detection is best-effort. Redacting text in a form field does not revoke a compromised credential; revoke it with the provider that issued it (see Supported scope & limitations).
 
 Read the complete [Privacy and Safety Requirements](docs/privacy-and-safety.md) and release verification checklist before contributing or releasing.
 
