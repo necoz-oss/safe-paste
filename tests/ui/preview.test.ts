@@ -12,6 +12,8 @@ describe('UI Preview: getCategoryLabel', () => {
     );
     expect(getCategoryLabel('openai_api_key')).toBe('OpenAI API Key');
     expect(getCategoryLabel('aws_access_key_id')).toBe('AWS Access Key ID');
+    expect(getCategoryLabel('jwt')).toBe('JSON Web Token');
+    expect(getCategoryLabel('database_url')).toBe('Database URL with Credentials');
   });
 
   it('formats unknown snake_case categories to Title Case', () => {

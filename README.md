@@ -2,7 +2,7 @@
 
 A small, local-first browser extension to help developers notice potential sensitive information pasted into GitHub issues and pull requests. 😺🔎
 
-SafePaste detects potential **GitHub Personal Access Tokens** (Classic `ghp_` and Fine-grained `github_pat_`), **OpenAI API Keys** (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), and **AWS Access Key IDs** (`AKIA...`) in pasted plaintext, displays a non-blocking warning banner with masked previews, and lets you explicitly **Redact** or **Dismiss**.
+SafePaste detects potential **GitHub Personal Access Tokens** (Classic `ghp_` and Fine-grained `github_pat_`), **OpenAI API Keys** (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), **AWS Access Key IDs** (`AKIA...`), **JWT-like tokens**, and **database URLs containing credentials** in pasted plaintext, displays a non-blocking warning banner with masked previews, and lets you explicitly **Redact** or **Dismiss**.
 
 Read the [MVP scope and architecture](docs/design.md) and [Privacy and Safety Requirements](docs/privacy-and-safety.md).
 
@@ -12,7 +12,8 @@ A Necoz community project: **Small. Simple. Useful.**
 
 - **Supported surfaces:** `https://github.com/*` on Issue and Pull Request pages (`/:owner/:repo/issues/*` and `/:owner/:repo/pull/*`), covering classic GitHub comment/body textareas and modern React/Primer `CommentBox` editors.
 - **Excluded surfaces:** Issue/PR title inputs, Discussions, Releases, Commit comments, Settings, and non-GitHub sites are intentionally ignored.
-- **Supported tokens:** GitHub Classic PATs (`ghp_...`), GitHub Fine-grained PATs (`github_pat_...`), OpenAI API Keys (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), and AWS Access Key IDs (`AKIA...`).
+- **Supported tokens:** GitHub Classic PATs (`ghp_...`), GitHub Fine-grained PATs (`github_pat_...`), OpenAI API Keys (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), AWS Access Key IDs (`AKIA...`), signed JWT-like tokens, and database URLs with explicit `user:password@host` credentials. See the [detection formats and limitations](docs/proposals/0008-jwt-and-database-url-detection.md).
+- **Potential secrets:** JWTs and database URLs may be public, expired, or examples. SafePaste cannot verify whether they are sensitive or active; unsupported formats may be missed.
 - **Best-effort & non-blocking:** Native paste lands in the editor immediately without blocking typing or submission. Subsequent manual edits are not scanned.
 - **Native undo/redo after redaction:** Replacing text via **Redact** (e.g., `[REDACTED_GITHUB_PAT]`, `[REDACTED_OPENAI_KEY]`, `[REDACTED_AWS_KEY]`) resets the textarea's native undo/redo stack in tested Chromium/Edge behavior (`Ctrl+Z` / `Ctrl+Y` do not revert redaction or restore the pasted token).
 - **Browser validation status:** Manually verified on **Microsoft Edge `158.0.4370.45` (64-bit)** on a live GitHub Issue editor. Google Chrome and other browsers have not yet been manually validated.
