@@ -77,7 +77,7 @@ SafePaste provides assistive safety checks; it does not claim to offer guarantee
   - If a live secret was accidentally submitted, posted, or committed, editing the comment or running redaction does not secure the account.
   - Any exposed credential must be immediately revoked or rotated with the provider that issued it:
     - **GitHub PAT (`ghp_`, `github_pat_`):** delete it in [GitHub Settings > Personal Access Tokens](https://github.com/settings/tokens) (classic) or [Fine-grained tokens](https://github.com/settings/personal-access-tokens), then create a new one if needed.
-    - **OpenAI API key (`sk-...`):** revoke it in your OpenAI [Security settings](https://platform.openai.com/settings/profile/security) and create a new one.
+    - **OpenAI API key (`sk-...`):** revoke it on the OpenAI [API keys page](https://platform.openai.com/api-keys) and create a new one.
     - **AWS Access Key ID (`AKIA...`):** an Access Key ID is an identifier, not the secret access key, and detecting an ID alone does not show that the full credential pair was exposed. If the pair may have been exposed, make the access key inactive in the IAM console (Users > the user > Security credentials), replace it, and review CloudTrail for activity you do not recognize.
 
 ---
