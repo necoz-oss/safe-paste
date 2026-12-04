@@ -67,6 +67,31 @@ describe('database URL detection', () => {
     expect(redact(input, result.findings)).toEqual({ success: true, text: '😺 "[REDACTED_DATABASE_URL]"', appliedCount: 1 });
   });
 
+  it.each([
+    ['Check (postgres://user:pass@host/db), please.', 'postgres://user:pass@host/db', 'Check ([REDACTED_DATABASE_URL]), please.'],
+    ['URL: postgres://user:pass@host/db.', 'postgres://user:pass@host/db', 'URL: [REDACTED_DATABASE_URL].'],
+    ['URL: postgres://user:pass@host/db?x=1,2', 'postgres://user:pass@host/db?x=1,2', 'URL: [REDACTED_DATABASE_URL]'],
+    ['[database](postgres://user:pass@host/db)', 'postgres://user:pass@host/db', '[database]([REDACTED_DATABASE_URL])'],
+    ['[database](postgres://user:pass@host/db?x=(one,two)).', 'postgres://user:pass@host/db?x=(one,two)', '[database]([REDACTED_DATABASE_URL]).'],
+    ['See [postgres://user:pass@[::1]:5432/db], please.', 'postgres://user:pass@[::1]:5432/db', 'See [[REDACTED_DATABASE_URL]], please.'],
+    ['See {postgres://user:pass@host/db}.', 'postgres://user:pass@host/db', 'See {[REDACTED_DATABASE_URL]}.'],
+    ['See "postgres://user:p%40ss@host/db".', 'postgres://user:p%40ss@host/db', 'See "[REDACTED_DATABASE_URL]".'],
+    ['See "postgres://user:pass@host/db."', 'postgres://user:pass@host/db.', 'See "[REDACTED_DATABASE_URL]"'],
+    ['See <postgres://user:pass@host/db.>', 'postgres://user:pass@host/db.', 'See <[REDACTED_DATABASE_URL]>'],
+    ['mongodb://user:pass@db1:27017,db2:27017/test', 'mongodb://user:pass@db1:27017,db2:27017/test', '[REDACTED_DATABASE_URL]'],
+    ['URL: postgres://user:pass@host/db?x=a(b),c!&token=secret.', 'postgres://user:pass@host/db?x=a(b),c!&token=secret.', 'URL: [REDACTED_DATABASE_URL]'],
+    ['URL: postgres://user:pass@host/db?password=secret,', 'postgres://user:pass@host/db?password=secret,', 'URL: [REDACTED_DATABASE_URL]'],
+    ['URL: postgres://user:pass@host/db,', 'postgres://user:pass@host/db,', 'URL: [REDACTED_DATABASE_URL]'],
+    ['(postgres://user:pa)ss@host/db), please.', 'postgres://user:pa)ss@host/db),', '([REDACTED_DATABASE_URL] please.'],
+    ['(postgres://user:pass@host/db(open), please.', 'postgres://user:pass@host/db(open),', '([REDACTED_DATABASE_URL] please.'],
+  ])('redacts the exact URL range in %s', (input, url, expected) => {
+    const result = detect(input, { rules: [databaseUrlRule] });
+    expect(result.status).toBe('findings');
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]!.range).toEqual({ start: input.indexOf(url), end: input.indexOf(url) + url.length });
+    expect(redact(input, result.findings)).toEqual({ success: true, text: expected, appliedCount: 1 });
+  });
+
   it('supports IPv6, host lists, and multiple URLs', () => {
     const input = 'redis://user:pass@[::1]:6379 mongodb://user:pass@db1:27017,db2:27017/test';
     expect(ranges(input, databaseUrlRule)).toHaveLength(2);
