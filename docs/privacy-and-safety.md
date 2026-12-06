@@ -64,13 +64,14 @@ SafePaste provides assistive safety checks; it does not claim to offer guarantee
 - Consequently, pasted text lands in GitHub's `<textarea>` natively before redaction is applied:
   - GitHub's local editor listeners (such as draft autosave or local history) receive the pasted text upon paste.
   - Applying redaction safely substitutes the text in the editor via direct `.value` assignment (`editor.value = newValue`) and dispatches an `input` event to re-sync GitHub's preview and draft state.
-  - **Observed browser history behavior (Microsoft Edge `158.0.4370.45`, 64-bit):** Direct `editor.value` assignment resets the textarea's native undo/redo stack—after clicking **Redact**, `Ctrl+Z` / `Ctrl+Y` shortcuts do not undo the redaction or restore the pasted token.
+  - **Observed browser history behavior:** In the synthetic PAT tests recorded in [#29](https://github.com/necoz-oss/safe-paste/issues/29), Chrome `158.0.8127.108` and Edge `158.0.4370.45` reset the pre-redaction native undo/redo history; `Ctrl+Z` / `Ctrl+Y` did not restore the pasted token. Behavior may differ elsewhere.
   - If a secret is pasted, it must still be redacted *before* the issue, pull request, or comment is published or submitted.
 
 ### 3.2 Detection is Best-Effort
 - Regex and heuristic scanners are inherently best-effort:
   - Tokens split across lines, obfuscated, encoded (e.g. Base64), or novel token formats may not be flagged.
-  - SafePaste minimizes false positives for targeted formats, but users must always manually review pasted text prior to publishing.
+  - GitHub PATs, OpenAI keys, AWS `AKIA` access key IDs, signed JWT-like tokens, and credential-bearing database URLs are supported within their format constraints. AWS secret access keys and temporary `ASIA` IDs are excluded. See the [detection formats](proposals/0008-jwt-and-database-url-detection.md).
+  - Examples and other non-sensitive values can match. Pasted input over 102,400 UTF-16 code units or more than 50 candidate findings exceeds processing limits. Users must manually review pasted text prior to publishing.
 
 ### 3.3 Redaction ≠ Credential Revocation
 - **Important:** Redacting a token from a text box does **not** revoke the credential:
@@ -79,6 +80,7 @@ SafePaste provides assistive safety checks; it does not claim to offer guarantee
     - **GitHub PAT (`ghp_`, `github_pat_`):** delete it in [GitHub Settings > Personal Access Tokens](https://github.com/settings/tokens) (classic) or [Fine-grained tokens](https://github.com/settings/personal-access-tokens), then create a new one if needed.
     - **OpenAI API key (`sk-...`):** revoke it on the OpenAI [API keys page](https://platform.openai.com/api-keys) and create a new one.
     - **AWS Access Key ID (`AKIA...`):** an Access Key ID is an identifier, not the secret access key, and detecting an ID alone does not show that the full credential pair was exposed. If the pair may have been exposed, make the access key inactive in the IAM console (Users > the user > Security credentials), replace it, and review CloudTrail for activity you do not recognize.
+    - **JWT or database credential:** revoke or rotate it with the token issuer or database operator.
 
 ---
 

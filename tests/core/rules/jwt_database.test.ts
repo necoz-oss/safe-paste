@@ -12,6 +12,30 @@ const signature = 'A'.repeat(32);
 const jwt = `${header}.${payload}.${signature}`;
 const ranges = (text: string, rule: typeof jwtRule) => Array.from(rule.detect(text));
 
+it('redacts mixed synthetic credentials at exact UTF-16 ranges while preserving surrounding text', () => {
+  const examples = [
+    [`ghp_${'A'.repeat(36)}`, '[REDACTED_GITHUB_PAT]'],
+    [`github_pat_${'B'.repeat(82)}`, '[REDACTED_GITHUB_PAT]'],
+    [`sk-proj-${'C'.repeat(48)}`, '[REDACTED_OPENAI_KEY]'],
+    [`AKIA${'D'.repeat(16)}`, '[REDACTED_AWS_KEY]'],
+    [jwt, '[REDACTED_JWT]'],
+    ['postgres://user:pass@host/db?x=1', '[REDACTED_DATABASE_URL]'],
+  ];
+  const input = `😺 ${examples.map(([value]) => value).join(' | ')} end`;
+  const result = detect(input);
+  expect(result.status).toBe('findings');
+  expect(result.findings).toHaveLength(examples.length);
+  for (const [index, [value]] of examples.entries()) {
+    const start = input.indexOf(value!);
+    expect(result.findings[index]!.range).toEqual({ start, end: start + value!.length });
+  }
+  expect(redact(input, result.findings)).toEqual({
+    success: true,
+    text: `😺 ${examples.map(([, replacement]) => replacement).join(' | ')} end`,
+    appliedCount: examples.length,
+  });
+});
+
 describe('JWT detection', () => {
   it('detects complete tokens with UTF-16 offsets and fixed metadata', () => {
     const text = `😺 Bearer ${jwt}.`;

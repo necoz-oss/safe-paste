@@ -13,14 +13,16 @@ A Necoz community project: **Small. Simple. Useful.**
 - **Supported surfaces:** `https://github.com/*` on Issue and Pull Request pages (`/:owner/:repo/issues/*` and `/:owner/:repo/pull/*`), covering classic GitHub comment/body textareas and modern React/Primer `CommentBox` editors.
 - **Excluded surfaces:** Issue/PR title inputs, Discussions, Releases, Commit comments, Settings, and non-GitHub sites are intentionally ignored.
 - **Supported tokens:** GitHub Classic PATs (`ghp_...`), GitHub Fine-grained PATs (`github_pat_...`), OpenAI API Keys (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), AWS Access Key IDs (`AKIA...`), signed JWT-like tokens, and database URLs with explicit `user:password@host` credentials. See the [detection formats and limitations](docs/proposals/0008-jwt-and-database-url-detection.md).
-- **Potential secrets:** JWTs and database URLs may be public, expired, or examples. SafePaste cannot verify whether they are sensitive or active; unsupported formats may be missed.
+- **Potential secrets:** Any matching value may be an example or false positive; JWTs and database URLs may also be public or expired. SafePaste cannot verify whether credentials are sensitive or active, and unsupported formats may be missed. AWS secret access keys and temporary `ASIA` IDs are not detected.
+- **Processing limits:** Pasted text over 102,400 UTF-16 code units or yielding more than 50 candidate findings is not scanned successfully; review it manually. See the [format-specific limits](docs/proposals/0008-jwt-and-database-url-detection.md).
 - **Best-effort & non-blocking:** Native paste lands in the editor immediately without blocking typing or submission. Subsequent manual edits are not scanned.
 - **Native undo/redo after redaction:** Replacing text via **Redact** (e.g., `[REDACTED_GITHUB_PAT]`, `[REDACTED_OPENAI_KEY]`, `[REDACTED_AWS_KEY]`) resets the textarea's native undo/redo stack in tested Chromium/Edge behavior (`Ctrl+Z` / `Ctrl+Y` do not revert redaction or restore the pasted token).
-- **Browser validation status:** Manually verified on **Microsoft Edge `158.0.4370.45` (64-bit)** on a live GitHub Issue editor. Google Chrome and other browsers have not yet been manually validated.
+- **Browser validation status:** [Issue #29](https://github.com/necoz-oss/safe-paste/issues/29) records synthetic GitHub PAT tests on Chrome **158.0.8127.108 (64-bit)** in Issue and PR editors, and Edge **158.0.4370.45 (64-bit)** in an Issue editor. Edge PR verification was reported without a version or per-step evidence. Other detector/browser combinations still need manual verification.
 - **Redaction is not revocation:** Redacting a token in a text box does **not** revoke it. If a real credential was exposed or submitted, revoke or rotate it with the provider that issued it:
   - **GitHub PAT (`ghp_`, `github_pat_`):** delete the token in GitHub Settings > Developer settings > Personal access tokens, then create a new one if you still need it.
   - **OpenAI API key (`sk-...`):** revoke the key on the OpenAI [API keys page](https://platform.openai.com/api-keys) and create a new one.
   - **AWS Access Key ID (`AKIA...`):** an ID is not the secret access key, and detecting an ID does not show that the secret was exposed too. If the key pair may have been exposed, make the access key inactive in the IAM console (Users > the user > Security credentials), replace it, and review CloudTrail for use you do not recognize.
+  - **JWTs and database credentials:** revoke or rotate the affected token or account credentials with the issuer or database operator.
 
 ## Development
 
@@ -44,9 +46,9 @@ npm run check
 
 ## Load in Chrome or Edge
 
-1. Run `npm run build` (or download and unzip the release archive).
+1. Run `npm run build`, or download and unzip `safe-paste-v<version>.zip` from the GitHub Release.
 2. Open `chrome://extensions` (or `edge://extensions`), enable **Developer mode**, and choose **Load unpacked**.
-3. Select the `dist/` directory. Confirm SafePaste loads without errors.
+3. Select the local `dist/` directory, or the extracted directory containing `manifest.json` from the release ZIP. Confirm SafePaste loads without errors.
 4. Open a GitHub Issue or Pull Request page (`https://github.com/<owner>/<repo>/issues/...` or `/pull/...`) and paste a **synthetic** test token (e.g., `ghp_` followed by 36 alphanumeric characters).
 5. Use **Redact** to replace the token in place or **Dismiss** (or `Escape`) to close the banner.
 6. After rebuilding locally, click **Reload** on SafePaste's extension card and refresh the GitHub tab.
@@ -66,9 +68,9 @@ Read the complete [Privacy and Safety Requirements](docs/privacy-and-safety.md) 
 ## Source boundaries
 
 - `src/core/`: pure TypeScript; no browser, GitHub, UI, network, or storage dependencies. API design remains in [Issue #3](https://github.com/necoz-oss/safe-paste/issues/3).
-- `src/adapter/content-script.ts`: GitHub entry point and future paste/session coordination; no detection rules.
-- `src/ui/`: future native-DOM warnings; no detection or direct editor writes.
+- `src/adapter/content-script.ts`: GitHub entry point for paste/session coordination; no detection rules.
+- `src/ui/`: native-DOM warnings; no detection or direct editor writes.
 - `public/manifest.json`: copied into `dist/` alongside the bundled `content-script.js`.
 - `tests/`: Vitest tests; initial tests guard the manifest's restricted execution and permission surface.
 
-The extra Core type check removes ambient DOM/Node types; review must also enforce module boundaries and the ban on network/storage access. Use only synthetic, non-functional credentials in future tests. CI checks this scaffold; real GitHub editor behavior and the design's product acceptance criteria require later integration tests.
+The extra Core type check removes ambient DOM/Node types; review must also enforce module boundaries and the ban on network/storage access. Use only synthetic, non-functional credentials in tests. Automated tests complement the manual browser evidence and remaining checks described above.
