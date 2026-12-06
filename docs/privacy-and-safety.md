@@ -30,20 +30,28 @@ SafePaste is designed around a simple, transparent principle:
 
 ## 2. In-Memory Data Lifecycle & Zero Secret Retention
 
-### 2.1 Transient Lifecycle
-- SafePaste operates strictly in transient volatile memory.
-- **No Persistent Storage:** SafePaste never writes to `localStorage`, `sessionStorage`, `indexedDB`, browser cookies, or `chrome.storage`.
-- **Session Expiration:** A `PasteSession` exists only as long as necessary for the user to review the finding:
+### 2.1 Transient In-Memory Lifecycle
+- SafePaste operates strictly in transient volatile memory with **no persistent secret storage**:
+  - SafePaste never writes to `localStorage`, `sessionStorage`, `indexedDB`, browser cookies, or `chrome.storage`.
+- **What is captured before/after paste:**
+  - During the `paste` event, the Adapter briefly captures `pastedText` (from `clipboardData.getData('text/plain')`), `prePasteValue`, and selection offsets inside a single macrotask (`setTimeout(..., 0)`) to verify native browser insertion.
+  - Once verified, if detection returns no findings or insertion does not match, those temporary captures are immediately released.
+- **What is retained in an active `PasteSession` and why:**
+  - When findings exist, an active `PasteSession` retains only a single `snapshotValue` string (the verified post-paste editor value) and `targetRange` (`[start, end)`), eliminating any duplicate `pastedText` copy.
+  - Retaining `snapshotValue` is an explicit trade-off to enforce **synchronous exact-match stale-editor protection** (`editor.value === session.snapshotValue`) and Unicode-safe range slicing immediately before redaction without introducing an asynchronous gap (such as Web Crypto hashing) or weakening integrity checks.
+- **Session Expiration & Reference Release:** A `PasteSession` exists only while the user reviews the finding:
   - **Fixed TTL:** Automatically expires and becomes inactive after 60 seconds (default TTL).
-  - **Superseding Paste:** Any subsequent paste into the same editor immediately invalidates and cleans up the prior session.
-  - **Explicit Dismissal:** Clicking `[Dismiss]` or pressing `Escape` immediately unmounts the UI and transitions the session to `dismissed`.
-  - **Editor Detachment:** If the editor is unmounted or navigating away, references are dereferenced (using `WeakMap` where applicable) for immediate garbage collection.
+  - **Superseding Paste:** Any subsequent paste into the same editor immediately cancels pending captures and disposes the prior session.
+  - **Explicit Dismissal or Redaction:** Clicking `[Dismiss]`, pressing `Escape`, or completing `[Redact]` (success or stale/failure) immediately unmounts the UI and clears `session.snapshotValue = ''`.
+  - **Editor Detachment, Navigation, or Teardown:** Same-document GitHub navigation (`turbo:visit`, `turbo:before-cache`, `pjax:start`, `popstate`, `pagehide`), detached editors, and coordinator teardown immediately cancel pending captures and dispose active sessions.
+  - **JavaScript Memory Note:** Clearing references (`''` / `null`) makes temporary strings eligible for garbage collection immediately, but JavaScript does not guarantee immediate physical memory erasure.
 
-### 2.2 Zero Secret Retention Principle
-- The raw matched secret string is **never** retained in downstream data structures:
+### 2.2 Zero Secret Retention in Findings & UI
+- Raw matched secret strings are **never** retained in downstream finding metadata, UI nodes, or logs:
   - `Finding` objects only store rule categories (`category`), numeric offsets (`range: [start, end)`), safe presentation masks (`mask: "ghp_••••••••"`), and replacement text (`replacementText`).
+  - `PasteSessionInfo` exposed to the UI contains only `sessionId`, `editor`, and `findings`—never `snapshotValue`.
   - The Native UI layer renders only category badges and fixed-width masked strings. Raw secret characters are never duplicated or rendered in the DOM.
-- **Zero Secret-Bearing Logs:** Internal debug or operational logs never log raw clipboard text or matched substrings.
+- **Zero Secret-Bearing Logs:** Internal debug or operational logs never log raw clipboard text, editor snapshots, or matched substrings.
 
 ---
 
@@ -55,7 +63,8 @@ SafePaste provides assistive safety checks; it does not claim to offer guarantee
 - SafePaste uses a **non-intrusive, capture-phase listener** that does *not* prevent or block native browser pasting.
 - Consequently, pasted text lands in GitHub's `<textarea>` natively before redaction is applied:
   - GitHub's local editor listeners (such as draft autosave or local history) receive the pasted text upon paste.
-  - Applying redaction safely substitutes the text in the editor via native range replacement and dispatches an `input` event to re-sync GitHub's preview and draft state.
+  - Applying redaction safely substitutes the text in the editor via direct `.value` assignment (`editor.value = newValue`) and dispatches an `input` event to re-sync GitHub's preview and draft state.
+  - **Observed browser history behavior (Microsoft Edge `158.0.4370.45`, 64-bit):** Direct `editor.value` assignment resets the textarea's native undo/redo stack—after clicking **Redact**, `Ctrl+Z` / `Ctrl+Y` shortcuts do not undo the redaction or restore the pasted token.
   - If a secret is pasted, it must still be redacted *before* the issue, pull request, or comment is published or submitted.
 
 ### 3.2 Detection is Best-Effort
@@ -64,9 +73,12 @@ SafePaste provides assistive safety checks; it does not claim to offer guarantee
   - SafePaste minimizes false positives for targeted formats, but users must always manually review pasted text prior to publishing.
 
 ### 3.3 Redaction ≠ Credential Revocation
-- **Important:** Redacting a token from a text box does **not** revoke the token on GitHub:
+- **Important:** Redacting a token from a text box does **not** revoke the credential:
   - If a live secret was accidentally submitted, posted, or committed, editing the comment or running redaction does not secure the account.
-  - Any exposed credential must be immediately revoked and rotated in [GitHub Settings > Personal Access Tokens](https://github.com/settings/tokens).
+  - Any exposed credential must be immediately revoked or rotated with the provider that issued it:
+    - **GitHub PAT (`ghp_`, `github_pat_`):** delete it in [GitHub Settings > Personal Access Tokens](https://github.com/settings/tokens) (classic) or [Fine-grained tokens](https://github.com/settings/personal-access-tokens), then create a new one if needed.
+    - **OpenAI API key (`sk-...`):** revoke it on the OpenAI [API keys page](https://platform.openai.com/api-keys) and create a new one.
+    - **AWS Access Key ID (`AKIA...`):** an Access Key ID is an identifier, not the secret access key, and detecting an ID alone does not show that the full credential pair was exposed. If the pair may have been exposed, make the access key inactive in the IAM console (Users > the user > Security credentials), replace it, and review CloudTrail for activity you do not recognize.
 
 ---
 
