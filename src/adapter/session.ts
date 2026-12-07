@@ -1,6 +1,11 @@
 import type { Finding } from '../core/types';
 
-export type SessionStatus = 'active' | 'expired' | 'stale' | 'redacted' | 'dismissed';
+export type SessionStatus =
+  | 'active'
+  | 'expired'
+  | 'stale'
+  | 'redacted'
+  | 'dismissed';
 
 export const DEFAULT_SESSION_TTL_MS = 60_000; // 60 seconds TTL
 
@@ -60,7 +65,7 @@ export function createPasteSession(params: {
  */
 export function disposePasteSession(
   session: PasteSession,
-  status: SessionStatus = 'dismissed'
+  status: SessionStatus = 'dismissed',
 ): void {
   if (session.status === 'active') {
     session.status = status;
@@ -69,14 +74,17 @@ export function disposePasteSession(
   session.snapshotValue = '';
 }
 
-export function isSessionExpired(session: PasteSession, now: number = Date.now()): boolean {
+export function isSessionExpired(
+  session: PasteSession,
+  now: number = Date.now(),
+): boolean {
   return now - session.createdAt >= session.ttlMs;
 }
 
 export function validateSessionIntegrity(
   session: PasteSession,
   currentValue: string,
-  now: number = Date.now()
+  now: number = Date.now(),
 ):
   | { readonly valid: true }
   | {
@@ -97,7 +105,8 @@ export function validateSessionIntegrity(
     return {
       valid: false,
       reason: 'expired',
-      error: "SafePaste's review session has expired. Please review your text manually or paste it again.",
+      error:
+        "SafePaste's review session has expired. Please review your text manually or paste it again.",
     };
   }
 
@@ -106,7 +115,8 @@ export function validateSessionIntegrity(
     return {
       valid: false,
       reason: 'stale',
-      error: 'The editor content has changed. SafePaste could not apply the redaction. Please review your text manually or paste it again.',
+      error:
+        'The editor content has changed. SafePaste could not apply the redaction. Please review your text manually or paste it again.',
     };
   }
 

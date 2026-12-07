@@ -12,7 +12,10 @@ function isHorizontalOrTextareaWrapper(element: HTMLElement): boolean {
     return true;
   }
 
-  if (typeof element.className === 'string' && /Textarea|TextArea/i.test(element.className)) {
+  if (
+    typeof element.className === 'string' &&
+    /Textarea|TextArea/i.test(element.className)
+  ) {
     return true;
   }
 
@@ -39,12 +42,13 @@ function isHorizontalOrTextareaWrapper(element: HTMLElement): boolean {
 
 function resolveMountLocation(
   editor: HTMLTextAreaElement,
-  explicitContainer?: HTMLElement
+  explicitContainer?: HTMLElement,
 ): { mountTarget: HTMLElement | null; referenceNode: Node | null } {
   if (explicitContainer) {
     return {
       mountTarget: explicitContainer,
-      referenceNode: editor.parentElement === explicitContainer ? editor.nextSibling : null,
+      referenceNode:
+        editor.parentElement === explicitContainer ? editor.nextSibling : null,
     };
   }
 
@@ -78,19 +82,24 @@ function resolveMountLocation(
  * Renders findings with masked previews, provides one-click redact and dismiss,
  * and uses strictly safe DOM methods (zero innerHTML).
  */
-export function mountWarningBanner(options: WarningBannerOptions): WarningBannerHandle {
+export function mountWarningBanner(
+  options: WarningBannerOptions,
+): WarningBannerHandle {
   const { session, onRedact, onDismiss } = options;
-  const doc = options.doc ?? (typeof document !== 'undefined' ? document : undefined);
+  const doc =
+    options.doc ?? (typeof document !== 'undefined' ? document : undefined);
 
   if (!doc) {
-    throw new Error('SafePaste WarningBanner: Document is not available in the current environment.');
+    throw new Error(
+      'SafePaste WarningBanner: Document is not available in the current environment.',
+    );
   }
 
   const editor = session.editor;
 
   // 1. Clean up any existing banner for this editor
   const existingHandle = activeBanners.get(editor);
-  if (existingHandle && existingHandle.isMounted()) {
+  if (existingHandle?.isMounted()) {
     existingHandle.dismiss();
   }
 
@@ -124,7 +133,11 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
   icon.setAttribute('stroke-linecap', 'round');
   icon.setAttribute('stroke-linejoin', 'round');
   icon.setAttribute('aria-hidden', 'true');
-  for (const d of ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10', 'M12 8v4', 'M12 16h.01']) {
+  for (const d of [
+    'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10',
+    'M12 8v4',
+    'M12 16h.01',
+  ]) {
     const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     icon.appendChild(path);
@@ -190,7 +203,7 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
   redactBtn.textContent = 'Redact';
   redactBtn.setAttribute(
     'aria-label',
-    `Redact ${count} sensitive token${count === 1 ? '' : 's'} from editor`
+    `Redact ${count} sensitive token${count === 1 ? '' : 's'} from editor`,
   );
 
   const dismissBtn = doc.createElement('button');
@@ -204,7 +217,10 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
   banner.appendChild(actions);
 
   // 3. Mount in DOM (outside horizontal/inline textarea wrappers so editing width is preserved)
-  const { mountTarget, referenceNode } = resolveMountLocation(editor, options.container);
+  const { mountTarget, referenceNode } = resolveMountLocation(
+    editor,
+    options.container,
+  );
   if (mountTarget) {
     if (referenceNode) {
       mountTarget.insertBefore(banner, referenceNode);
@@ -262,8 +278,16 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
     try {
       const result = onRedact(session);
       // If a replacement result was returned and failed, display the reason
-      if (result && typeof result === 'object' && 'success' in result && !result.success) {
-        const failure = result as Extract<ReplacementResult, { success: false }>;
+      if (
+        result &&
+        typeof result === 'object' &&
+        'success' in result &&
+        !result.success
+      ) {
+        const failure = result as Extract<
+          ReplacementResult,
+          { success: false }
+        >;
         statusArea.textContent = failure.error;
         statusArea.style.display = 'block';
         redactBtn.disabled = true;
@@ -274,7 +298,8 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
 
       handleDismiss();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to apply redaction';
+      const message =
+        err instanceof Error ? err.message : 'Failed to apply redaction';
       statusArea.textContent = message;
       statusArea.style.display = 'block';
       redactBtn.disabled = true;
@@ -307,7 +332,7 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
  */
 export function dismissWarningBanner(editor: HTMLTextAreaElement): boolean {
   const existingHandle = activeBanners.get(editor);
-  if (existingHandle && existingHandle.isMounted()) {
+  if (existingHandle?.isMounted()) {
     existingHandle.dismiss();
     return true;
   }
@@ -319,5 +344,5 @@ export function dismissWarningBanner(editor: HTMLTextAreaElement): boolean {
  */
 export function hasActiveWarningBanner(editor: HTMLTextAreaElement): boolean {
   const handle = activeBanners.get(editor);
-  return handle !== undefined && handle.isMounted();
+  return handle?.isMounted() ?? false;
 }

@@ -36,7 +36,9 @@ describe('Core Redact Module', () => {
     const result = redact(input, [target]);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.text).toBe('GITHUB_TOKEN=[REDACTED_GITHUB_PAT] in issue config');
+      expect(result.text).toBe(
+        'GITHUB_TOKEN=[REDACTED_GITHUB_PAT] in issue config',
+      );
       expect(result.appliedCount).toBe(1);
     }
   });
@@ -113,22 +115,30 @@ describe('Core Redact Module', () => {
     const input = 'hello';
 
     // Negative start
-    const res1 = redact(input, [{ range: { start: -1, end: 3 }, replacementText: 'X' }]);
+    const res1 = redact(input, [
+      { range: { start: -1, end: 3 }, replacementText: 'X' },
+    ]);
     expect(res1.success).toBe(false);
     if (!res1.success) expect(res1.reason).toBe('invalid_range');
 
     // Start > End
-    const res2 = redact(input, [{ range: { start: 4, end: 2 }, replacementText: 'X' }]);
+    const res2 = redact(input, [
+      { range: { start: 4, end: 2 }, replacementText: 'X' },
+    ]);
     expect(res2.success).toBe(false);
     if (!res2.success) expect(res2.reason).toBe('invalid_range');
 
     // End > length
-    const res3 = redact(input, [{ range: { start: 0, end: 10 }, replacementText: 'X' }]);
+    const res3 = redact(input, [
+      { range: { start: 0, end: 10 }, replacementText: 'X' },
+    ]);
     expect(res3.success).toBe(false);
     if (!res3.success) expect(res3.reason).toBe('invalid_range');
 
     // Non-integer offsets
-    const res4 = redact(input, [{ range: { start: 1.5, end: 3 }, replacementText: 'X' }]);
+    const res4 = redact(input, [
+      { range: { start: 1.5, end: 3 }, replacementText: 'X' },
+    ]);
     expect(res4.success).toBe(false);
     if (!res4.success) expect(res4.reason).toBe('invalid_range');
   });
@@ -153,7 +163,7 @@ echo "done"
         `\`\`\`bash
 export TOKEN="[REDACTED_PAT]"
 echo "done"
-\`\`\``
+\`\`\``,
       );
     }
   });

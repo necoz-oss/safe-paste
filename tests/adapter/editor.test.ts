@@ -1,20 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isSupportedGitHubEditor,
-  isGitHubIssuePage,
   extractPastedPlaintext,
+  isGitHubIssuePage,
+  isSupportedGitHubEditor,
   isTrustedEvent,
-  SUPPORTED_GITHUB_EDITOR_SELECTORS,
   MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS,
+  SUPPORTED_GITHUB_EDITOR_SELECTORS,
 } from '../../src/adapter/editor';
 
 describe('Adapter: Editor Recognition & Event Helpers', () => {
-  const supportedPaths = ['/org/repo/issues/new', '/org/repo/issues/42', '/org/repo/pull/42', '/org/repo/pull/42/files'];
-  const unsupportedPaths = ['', '/', 'blank', 'about:blank', '/settings/profile', '/org/repo/settings', '/org/repo', '/org/repo/discussions/42', '/org/repo/releases/new', '/org/repo/commit/abc123', '/org/repo/commits/main', '/org/repo/issues-archive', '/issues/123'];
+  const supportedPaths = [
+    '/org/repo/issues/new',
+    '/org/repo/issues/42',
+    '/org/repo/pull/42',
+    '/org/repo/pull/42/files',
+  ];
+  const unsupportedPaths = [
+    '',
+    '/',
+    'blank',
+    'about:blank',
+    '/settings/profile',
+    '/org/repo/settings',
+    '/org/repo',
+    '/org/repo/discussions/42',
+    '/org/repo/releases/new',
+    '/org/repo/commit/abc123',
+    '/org/repo/commits/main',
+    '/org/repo/issues-archive',
+    '/issues/123',
+  ];
 
   describe('isGitHubIssuePage', () => {
     it('accepts issue and pull request paths and rejects unrelated or unconfigured paths', () => {
-      for (const path of [...supportedPaths, '/org/repo/issues', '/org/repo/issues/42?tab=comments']) {
+      for (const path of [
+        ...supportedPaths,
+        '/org/repo/issues',
+        '/org/repo/issues/42?tab=comments',
+      ]) {
         expect(isGitHubIssuePage(path), path).toBe(true);
       }
       for (const path of unsupportedPaths) {
@@ -37,11 +60,13 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       tagName: 'TEXTAREA',
       matches: (selector: string) => selector === matched,
     }));
-    const modernEditors = MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS.map((matched) => ({
-      tagName: 'TEXTAREA',
-      matches: () => false,
-      closest: (selector: string) => selector === matched ? {} : null,
-    }));
+    const modernEditors = MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS.map(
+      (matched) => ({
+        tagName: 'TEXTAREA',
+        matches: () => false,
+        closest: (selector: string) => (selector === matched ? {} : null),
+      }),
+    );
 
     it.each([...classicEditors, ...fallbackEditors, ...modernEditors])(
       'scopes each supported selector to issue and pull request pages: %o',
@@ -53,7 +78,7 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
           expect(isSupportedGitHubEditor(editor, path), path).toBe(false);
         }
         expect(isSupportedGitHubEditor(editor)).toBe(false);
-      }
+      },
     );
 
     it('rejects unrelated textareas and non-textarea targets on supported pages', () => {
@@ -62,7 +87,9 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
         { tagName: 'TEXTAREA', className: 'generic-comment-box' },
         { tagName: 'INPUT', name: 'issue[body]' },
         { tagName: 'DIV', className: 'js-comment-field' },
-        null, undefined, {},
+        null,
+        undefined,
+        {},
       ]) {
         expect(isSupportedGitHubEditor(target, supportedPaths[0])).toBe(false);
       }
@@ -73,7 +100,8 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
     it('extracts plaintext from ClipboardEvent clipboardData', () => {
       const mockEvent = {
         clipboardData: {
-          getData: (type: string) => (type === 'text/plain' ? 'pasted secret data' : ''),
+          getData: (type: string) =>
+            type === 'text/plain' ? 'pasted secret data' : '',
         },
       } as unknown as ClipboardEvent;
 

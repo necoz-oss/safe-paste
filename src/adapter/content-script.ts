@@ -14,7 +14,8 @@ export function initSafePaste(): () => void {
     onFindings: (session) => {
       mountWarningBanner({
         session,
-        onRedact: (activeSession) => coordinator.executeRedaction(activeSession),
+        onRedact: (activeSession) =>
+          coordinator.executeRedaction(activeSession),
         onDismiss: (activeSession) => coordinator.dismissSession(activeSession),
       });
     },

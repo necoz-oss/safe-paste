@@ -9,7 +9,7 @@ export { validateRange };
  */
 export function redact(
   sourceText: string,
-  targets: readonly RedactionTarget[]
+  targets: readonly RedactionTarget[],
 ): RedactionResult {
   if (targets.length === 0) {
     return {
@@ -20,7 +20,9 @@ export function redact(
   }
 
   // Sort targets by start ascending
-  const sortedTargets = [...targets].sort((a, b) => a.range.start - b.range.start);
+  const sortedTargets = [...targets].sort(
+    (a, b) => a.range.start - b.range.start,
+  );
 
   let lastEnd = 0;
   for (const target of sortedTargets) {

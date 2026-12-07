@@ -3,7 +3,9 @@ import type { PasteSessionInfo } from '../adapter/session';
 
 export interface WarningBannerOptions {
   readonly session: PasteSessionInfo;
-  readonly onRedact: (session: PasteSessionInfo) => ReplacementResult | void;
+  readonly onRedact: (
+    session: PasteSessionInfo,
+  ) => ReplacementResult | undefined;
   readonly onDismiss?: (session: PasteSessionInfo) => void;
   /** Custom document for dependency injection / testing */
   readonly doc?: Document;

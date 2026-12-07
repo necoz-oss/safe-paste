@@ -54,9 +54,7 @@ export interface DetectionLimitDetails {
 /**
  * Specific reason why detection failed.
  */
-export type DetectionFailureReason =
-  | 'invalid_range'
-  | 'rule_execution_failed';
+export type DetectionFailureReason = 'invalid_range' | 'rule_execution_failed';
 
 /**
  * Details provided when detection execution fails.

@@ -7,7 +7,7 @@ describe('Core Overlap Module', () => {
     id: string,
     start: number,
     end: number,
-    category = 'github_pat_classic'
+    category = 'github_pat_classic',
   ): Finding => ({
     id,
     category,

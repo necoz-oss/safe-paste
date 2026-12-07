@@ -176,7 +176,9 @@ describe('Core Detect Module', () => {
     expect(finding).toBeDefined();
     if (!finding) return;
 
-    expect(finding.id).toBe(`synthetic_github_pat_classic_7_${7 + syntheticPattern.length}`);
+    expect(finding.id).toBe(
+      `synthetic_github_pat_classic_7_${7 + syntheticPattern.length}`,
+    );
     expect(finding.category).toBe('github_pat_classic');
     expect(finding.mask).toBe('ghp_••••••••');
     expect(finding.replacementText).toBe('[REDACTED_GITHUB_PAT]');
@@ -374,7 +376,8 @@ describe('Core Detect Module', () => {
       expect(result.status).toBe('findings');
       expect(result.findings.length).toBe(1);
 
-      const finding = result.findings[0]!;
+      const finding = result.findings.at(0);
+      if (!finding) throw new Error('Expected a finding');
       // Expected schema fields only
       expect(finding).toEqual({
         id: 'rogue_token_rule_5_15',
@@ -425,12 +428,14 @@ describe('Core Detect Module', () => {
       expect(result.findings.length).toBe(2);
 
       // Verify deterministic ID format: ${rule.id}_${start}_${end}
-      expect(result.findings[0]!.id).toBe(`fixed_rule_0_${secret1.length}`);
-      expect(result.findings[1]!.id).toBe(`fixed_rule_${secret1.length + 5}_${text.length}`);
+      expect(result.findings[0]?.id).toBe(`fixed_rule_0_${secret1.length}`);
+      expect(result.findings[1]?.id).toBe(
+        `fixed_rule_${secret1.length + 5}_${text.length}`,
+      );
 
       // Verify masks are identical and source-independent
-      expect(result.findings[0]!.mask).toBe('fixed_••••••••');
-      expect(result.findings[1]!.mask).toBe('fixed_••••••••');
+      expect(result.findings[0]?.mask).toBe('fixed_••••••••');
+      expect(result.findings[1]?.mask).toBe('fixed_••••••••');
     });
 
     it('preserves deterministic overlap resolution and merged IDs when findings overlap', () => {
@@ -460,7 +465,8 @@ describe('Core Detect Module', () => {
       expect(result.status).toBe('findings');
       expect(result.findings.length).toBe(1);
 
-      const merged = result.findings[0]!;
+      const merged = result.findings.at(0);
+      if (!merged) throw new Error('Expected a merged finding');
       expect(merged.range).toEqual({ start: 5, end: 20 });
       expect(merged.id).toBe('rule_a_5_15+rule_b_10_20');
       expect(merged.category).toBe('cat_a');
