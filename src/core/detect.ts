@@ -2,6 +2,12 @@ import { resolveOverlaps } from './overlap';
 import { validateRange } from './range';
 import { defaultMvpRules } from './rules/github_pat';
 import type { DetectionResult, DetectOptions, Finding } from './types';
+import { defaultRules } from './rules';
+import type {
+  DetectionResult,
+  DetectOptions,
+  Finding,
+} from './types';
 
 export const DEFAULT_MAX_INPUT_LENGTH = 102_400; // ~100 KiB UTF-16 code units
 export const DEFAULT_MAX_FINDINGS = 50;
@@ -40,7 +46,7 @@ export function detect(
     };
   }
 
-  const rules = options.rules ?? defaultMvpRules;
+  const rules = options.rules ?? defaultRules;
   if (rules.length === 0) {
     return {
       status: 'clean',

@@ -49,7 +49,6 @@ describe('Adapter: applyRedactionToEditor', () => {
 
     const session = createPasteSession({
       editor: textarea,
-      pastedText: pasted,
       targetRange: { start: targetStart, end: targetEnd },
       snapshotValue: initialText,
       findings: [mockFinding],
@@ -81,7 +80,6 @@ describe('Adapter: applyRedactionToEditor', () => {
 
     const session = createPasteSession({
       editor: textarea,
-      pastedText: 'paste',
       targetRange: { start: 9, end: 14 },
       snapshotValue: initialText,
       findings: [mockFinding],
@@ -109,7 +107,6 @@ describe('Adapter: applyRedactionToEditor', () => {
 
     const session = createPasteSession({
       editor: textarea,
-      pastedText: 'token',
       targetRange: { start: 3, end: 8 },
       snapshotValue: text,
       findings: [mockFinding],
@@ -135,7 +132,6 @@ describe('Adapter: applyRedactionToEditor', () => {
 
     const session = createPasteSession({
       editor: textarea,
-      pastedText: 'content',
       targetRange: { start: 0, end: 7 },
       snapshotValue: text,
       findings: [mockFinding],

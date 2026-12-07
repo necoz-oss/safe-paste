@@ -3,6 +3,7 @@ import {
   createPasteSession,
   DEFAULT_SESSION_TTL_MS,
   disposePasteSession,
+  getSessionPastedText,
   isSessionExpired,
   validateSessionIntegrity,
 } from '../../src/adapter/session';
@@ -27,15 +28,14 @@ const mockFinding: Finding = {
 };
 
 describe('Adapter: PasteSession', () => {
-  it('creates an active session with correct defaults', () => {
-    const editor = createMockTextarea('test text');
+  it('creates an active session with a single snapshotValue and derives pasted text on demand', () => {
+    const editor = createMockTextarea('prefix pasted secret suffix');
     const now = 1000;
 
     const session = createPasteSession({
       editor,
-      pastedText: 'pasted secret',
-      targetRange: { start: 0, end: 13 },
-      snapshotValue: 'pasted secret',
+      targetRange: { start: 7, end: 20 },
+      snapshotValue: 'prefix pasted secret suffix',
       findings: [mockFinding],
       createdAt: now,
     });
@@ -45,7 +45,8 @@ describe('Adapter: PasteSession', () => {
     expect(session.ttlMs).toBe(DEFAULT_SESSION_TTL_MS);
     expect(session.createdAt).toBe(now);
     expect(session.findings.length).toBe(1);
-    expect(session.pastedText).toBe('pasted secret');
+    expect(session).not.toHaveProperty('pastedText');
+    expect(getSessionPastedText(session)).toBe('pasted secret');
   });
 
   it('detects session expiration based on TTL', () => {
@@ -53,7 +54,6 @@ describe('Adapter: PasteSession', () => {
     const createdAt = 10_000;
     const session = createPasteSession({
       editor,
-      pastedText: 'data',
       targetRange: { start: 0, end: 4 },
       snapshotValue: 'data',
       findings: [mockFinding],
@@ -74,7 +74,6 @@ describe('Adapter: PasteSession', () => {
     const now = 20_000;
     const session = createPasteSession({
       editor,
-      pastedText: 'content',
       targetRange: { start: 15, end: 22 },
       snapshotValue: 'exact snapshot content',
       findings: [mockFinding],
@@ -89,12 +88,11 @@ describe('Adapter: PasteSession', () => {
     expect(result.valid).toBe(true);
   });
 
-  it('marks session as stale and releases sensitive data if editor content changed', () => {
+  it('marks session as stale and releases snapshotValue if editor content changed', () => {
     const editor = createMockTextarea('modified content');
     const now = 20_000;
     const session = createPasteSession({
       editor,
-      pastedText: 'original',
       targetRange: { start: 0, end: 8 },
       snapshotValue: 'original content',
       findings: [mockFinding],
@@ -111,16 +109,15 @@ describe('Adapter: PasteSession', () => {
       expect(result.reason).toBe('stale');
     }
     expect(session.status).toBe('stale');
-    expect(session.pastedText).toBe('');
     expect(session.snapshotValue).toBe('');
+    expect(getSessionPastedText(session)).toBe('');
   });
 
-  it('marks session as expired and releases sensitive data if TTL elapsed', () => {
+  it('marks session as expired and releases snapshotValue if TTL elapsed', () => {
     const editor = createMockTextarea('content');
     const createdAt = 1_000;
     const session = createPasteSession({
       editor,
-      pastedText: 'content',
       targetRange: { start: 0, end: 7 },
       snapshotValue: 'content',
       findings: [mockFinding],
@@ -138,7 +135,6 @@ describe('Adapter: PasteSession', () => {
       expect(result.reason).toBe('expired');
     }
     expect(session.status).toBe('expired');
-    expect(session.pastedText).toBe('');
     expect(session.snapshotValue).toBe('');
   });
 
@@ -146,7 +142,6 @@ describe('Adapter: PasteSession', () => {
     const editor = createMockTextarea('content');
     const session = createPasteSession({
       editor,
-      pastedText: 'content',
       targetRange: { start: 0, end: 7 },
       snapshotValue: 'content',
       findings: [mockFinding],
@@ -160,12 +155,11 @@ describe('Adapter: PasteSession', () => {
     }
   });
 
-  it('disposes session and zeroes out retained sensitive data on disposePasteSession', () => {
+  it('disposes session and zeroes out retained snapshotValue on disposePasteSession', () => {
     const editor = createMockTextarea('content');
     const session = createPasteSession({
       editor,
-      pastedText: 'super_secret_token',
-      targetRange: { start: 0, end: 18 },
+      targetRange: { start: 13, end: 31 },
       snapshotValue: 'content with super_secret_token',
       findings: [mockFinding],
     });
@@ -173,7 +167,7 @@ describe('Adapter: PasteSession', () => {
     disposePasteSession(session, 'dismissed');
 
     expect(session.status).toBe('dismissed');
-    expect(session.pastedText).toBe('');
     expect(session.snapshotValue).toBe('');
+    expect(getSessionPastedText(session)).toBe('');
   });
 });
