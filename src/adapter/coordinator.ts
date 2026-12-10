@@ -1,3 +1,4 @@
+import type { GitHubEditor } from './editor';
 import { detect } from '../core/detect';
 import { redact } from '../core/redact';
 import type { DetectionResult, RedactionResult } from '../core/types';
@@ -17,12 +18,12 @@ export interface AdapterOptions {
   readonly detectFn?: (text: string) => DetectionResult;
   readonly redactFn?: (text: string, targets: Parameters<typeof redact>[1]) => RedactionResult;
   readonly onFindings?: (sessionInfo: PasteSessionInfo) => void;
-  readonly onSessionInvalidated?: (sessionId: string, editor: HTMLTextAreaElement) => void;
+  readonly onSessionInvalidated?: (sessionId: string, editor: GitHubEditor) => void;
 }
 
 export type SessionTarget =
   | string
-  | HTMLTextAreaElement
+  | GitHubEditor
   | PasteSession
   | PasteSessionInfo;
 
@@ -32,16 +33,16 @@ interface PendingPasteWork {
 }
 
 export class PasteSessionCoordinator {
-  private readonly activeSessions = new WeakMap<HTMLTextAreaElement, PasteSession>();
+  private readonly activeSessions = new WeakMap<GitHubEditor, PasteSession>();
   private readonly sessionsById = new Map<string, PasteSession>();
-  private readonly pendingTimeouts = new Map<HTMLTextAreaElement, PendingPasteWork>();
+  private readonly pendingTimeouts = new Map<GitHubEditor, PendingPasteWork>();
   private readonly sessionTtlTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   private disposed = false;
 
   private readonly detectFn: (text: string) => DetectionResult;
   private readonly redactFn: (text: string, targets: Parameters<typeof redact>[1]) => RedactionResult;
   private readonly onFindings: ((sessionInfo: PasteSessionInfo) => void) | undefined;
-  private readonly onSessionInvalidated: ((sessionId: string, editor: HTMLTextAreaElement) => void) | undefined;
+  private readonly onSessionInvalidated: ((sessionId: string, editor: GitHubEditor) => void) | undefined;
 
   constructor(options: AdapterOptions = {}) {
     this.detectFn = options.detectFn ?? detect;
@@ -54,7 +55,7 @@ export class PasteSessionCoordinator {
     return this.disposed;
   }
 
-  public getActiveSession(editor: HTMLTextAreaElement): PasteSession | undefined {
+  public getActiveSession(editor: GitHubEditor): PasteSession | undefined {
     return this.activeSessions.get(editor);
   }
 
@@ -155,7 +156,7 @@ export class PasteSessionCoordinator {
       return;
     }
 
-    const editor: HTMLTextAreaElement = target;
+    const editor: GitHubEditor = target;
 
     // 3. Centralized immediate invalidation on new supported paste:
     // Any new paste immediately cancels pending callbacks and invalidates prior sessions on this editor.
@@ -174,6 +175,11 @@ export class PasteSessionCoordinator {
     let pastedText: string | null = extractPastedPlaintext(event);
     if (!pastedText) {
       return;
+    }
+    // Text inputs strip newlines as part of their native value sanitization.
+    if (editor.tagName === 'INPUT') {
+      pastedText = pastedText.replace(/[\r\n]/g, '');
+      if (!pastedText) return;
     }
 
     // 5. Capture pre-paste editor state for the single macrotask verification
@@ -265,8 +271,8 @@ export class PasteSessionCoordinator {
     if (typeof target === 'string') {
       return this.sessionsById.get(target);
     }
-    if (typeof (target as HTMLTextAreaElement).tagName === 'string') {
-      return this.activeSessions.get(target as HTMLTextAreaElement);
+    if (typeof (target as GitHubEditor).tagName === 'string') {
+      return this.activeSessions.get(target as GitHubEditor);
     }
     if (typeof (target as PasteSessionInfo).sessionId === 'string') {
       return this.sessionsById.get((target as PasteSessionInfo).sessionId);

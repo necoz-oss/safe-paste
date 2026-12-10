@@ -10,7 +10,7 @@ A Necoz community project: **Small. Simple. Useful.**
 
 ## Supported scope & limitations
 
-- **Supported surfaces:** `https://github.com/*` on Issue and Pull Request pages (`/:owner/:repo/issues/*` and `/:owner/:repo/pull/*`), covering classic GitHub comment/body textareas and modern React/Primer `CommentBox` editors.
+- **Supported surfaces:** `https://github.com/*` on Issue and Pull Request pages (`/:owner/:repo/issues/*` and `/:owner/:repo/pull/*`), covering issue/PR title inputs, classic comment/body textareas, and modern React/Primer `CommentBox` editors.
 - **Excluded surfaces:** Issue/PR title inputs, Discussions, Releases, Commit comments, Settings, and non-GitHub sites are intentionally ignored.
 - **Supported tokens:** GitHub Classic PATs (`ghp_...`), GitHub Fine-grained PATs (`github_pat_...`), OpenAI API Keys (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), AWS Access Key IDs (`AKIA...`), signed JWT-like tokens, and database URLs with explicit `user:password@host` credentials. See the [detection formats and limitations](docs/proposals/0008-jwt-and-database-url-detection.md).
 - **Potential secrets:** Any matching value may be an example or false positive; JWTs and database URLs may also be public or expired. SafePaste cannot verify whether credentials are sensitive or active, and unsupported formats may be missed. AWS secret access keys and temporary `ASIA` IDs are not detected.

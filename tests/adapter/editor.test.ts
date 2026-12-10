@@ -5,6 +5,7 @@ import {
   extractPastedPlaintext,
   isTrustedEvent,
   SUPPORTED_GITHUB_EDITOR_SELECTORS,
+  SUPPORTED_GITHUB_TITLE_SELECTORS,
   MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS,
 } from '../../src/adapter/editor';
 
@@ -42,8 +43,15 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       matches: () => false,
       closest: (selector: string) => selector === matched ? {} : null,
     }));
+    const titleEditors = SUPPORTED_GITHUB_TITLE_SELECTORS.map((matched) => ({
+      tagName: 'INPUT', type: 'text', matches: (selector: string) => selector === matched,
+    }));
+    const fallbackTitles = [
+      { name: 'issue[title]' }, { name: 'pull_request[title]' },
+      { id: 'issue_title' }, { id: 'pull_request_title' },
+    ].map((attributes) => ({ tagName: 'INPUT', type: 'text', ...attributes }));
 
-    it.each([...classicEditors, ...fallbackEditors, ...modernEditors])(
+    it.each([...classicEditors, ...fallbackEditors, ...modernEditors, ...titleEditors, ...fallbackTitles])(
       'scopes each supported selector to issue and pull request pages: %o',
       (editor) => {
         for (const path of supportedPaths) {
@@ -61,6 +69,8 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
         { tagName: 'TEXTAREA', name: 'post_body' },
         { tagName: 'TEXTAREA', className: 'generic-comment-box' },
         { tagName: 'INPUT', name: 'issue[body]' },
+        { tagName: 'INPUT', type: 'password', name: 'issue[title]' },
+        { tagName: 'INPUT', type: 'text', name: 'other', closest: () => ({}) },
         { tagName: 'DIV', className: 'js-comment-field' },
         null, undefined, {},
       ]) {

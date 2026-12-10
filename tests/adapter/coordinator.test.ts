@@ -68,6 +68,24 @@ describe('Adapter: PasteSessionCoordinator', () => {
     expect(readClipboard).not.toHaveBeenCalled();
   });
 
+  it('warns and redacts a title paste without blocking native insertion', async () => {
+    const editor = Object.assign(createMockEditor('[Bug] '), {
+      tagName: 'INPUT', type: 'text', name: 'issue[title]',
+    }) as unknown as HTMLInputElement;
+    const onFindings = vi.fn();
+    const coordinator = new PasteSessionCoordinator({ onFindings });
+    const secret = `ghp_${'a'.repeat(36)}`;
+    const paste = createMockPasteEvent(editor, `${secret}\n`);
+    coordinator.handlePasteEvent(paste.event);
+    expect(paste.preventDefaultCalled).toBe(false);
+    editor.value = `[Bug] ${secret}`;
+    await waitForDeferredTask();
+    expect(onFindings).toHaveBeenCalledOnce();
+    expect(coordinator.executeRedaction(editor).success).toBe(true);
+    expect(editor.value).toBe('[Bug] [REDACTED_GITHUB_PAT]');
+    coordinator.disposeAll();
+  });
+
   it('processes trusted paste on supported editor without calling preventDefault and yields safe sessionInfo', async () => {
     const editor = createMockEditor('Header: ');
     editor.selectionStart = 8;
@@ -194,7 +212,7 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
   it('notifies onSessionInvalidated callback when an active session is invalidated by a new paste', async () => {
     const editor = createMockEditor('');
-    const invalidated: { id: string; editor: HTMLTextAreaElement }[] = [];
+    const invalidated: { id: string; editor: HTMLTextAreaElement | HTMLInputElement }[] = [];
 
     const mockFindings = [
       {
@@ -351,10 +369,11 @@ describe('Adapter: PasteSessionCoordinator', () => {
     expect(coordinator.getActiveSession(editor)).toBeUndefined();
   });
 
-  it('ignores unsupported elements (e.g. input fields)', async () => {
+  it('ignores unsupported input fields', async () => {
     const inputElement = {
       tagName: 'INPUT',
-      name: 'issue[title]',
+      type: 'text',
+      name: 'other',
     };
 
     let onFindingsCalled = false;

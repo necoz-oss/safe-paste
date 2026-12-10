@@ -36,6 +36,36 @@ const mockFinding: Finding = {
 };
 
 describe('Adapter: applyRedactionToEditor', () => {
+  it('uses the native input setter before dispatching input for React-controlled titles', () => {
+    class NativeInput {
+      private current = 'secret';
+      get value() { return this.current; }
+      set value(value: string) { this.current = value; }
+    }
+    const editor = new NativeInput() as NativeInput & Record<string, unknown>;
+    let trackedValue = editor.value;
+    Object.defineProperty(editor, 'value', {
+      get: () => Object.getOwnPropertyDescriptor(NativeInput.prototype, 'value')!.get!.call(editor),
+      set: (value: string) => { trackedValue = value; },
+    });
+    Object.assign(editor, {
+      tagName: 'INPUT', isConnected: true, ownerDocument: { defaultView: { HTMLInputElement: NativeInput } },
+      setSelectionRange: () => {},
+      dispatchEvent: (event: Event) => {
+        expect(event.type).toBe('input');
+        expect(event.bubbles).toBe(true);
+        expect(trackedValue).toBe('secret');
+        expect(editor.value).toBe('[REDACTED]');
+        return true;
+      },
+    });
+    const session = createPasteSession({
+      editor: editor as unknown as HTMLInputElement,
+      targetRange: { start: 0, end: 6 }, snapshotValue: 'secret', findings: [mockFinding],
+    });
+    expect(applyRedactionToEditor(session, '[REDACTED]').success).toBe(true);
+  });
+
   it('replaces target range in textarea and dispatches input event', () => {
     const initialText = 'Prefix: GITHUB_TOKEN=ghp_secretTokenHere; Suffix.';
     const pasted = 'GITHUB_TOKEN=ghp_secretTokenHere;';

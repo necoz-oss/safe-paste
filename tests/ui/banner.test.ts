@@ -100,6 +100,22 @@ describe('UI Banner: mountWarningBanner', () => {
     expect(buttons[1]?.textContent).toBe('Dismiss');
   });
 
+  it('mounts a warning beside a title input and keeps form actions as buttons', () => {
+    const input = new MockElement('input');
+    const wrapper = new MockElement('span');
+    container.appendChild(wrapper);
+    wrapper.appendChild(input);
+    const handle = mountWarningBanner({
+      session: { sessionId: 'title', editor: input as unknown as HTMLInputElement, findings: mockFindings },
+      doc,
+      onRedact: vi.fn(),
+    });
+    expect(container.children).toContain(handle.element);
+    const buttons = (handle.element as unknown as MockElement).querySelectorAll('button');
+    expect(buttons.map((button) => button.type)).toEqual(['button', 'button']);
+    handle.dismiss();
+  });
+
   it('keeps motion decorative and cleans up timers and listeners on dismissal', () => {
     const onDismiss = vi.fn();
     const handle = mountWarningBanner({

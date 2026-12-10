@@ -6,6 +6,15 @@ export const SUPPORTED_GITHUB_EDITOR_SELECTORS = [
   'textarea.js-comment-field',
 ] as const;
 
+export const SUPPORTED_GITHUB_TITLE_SELECTORS = [
+  'input[name="issue[title]"]',
+  'input[name="pull_request[title]"]',
+  'input#issue_title',
+  'input#pull_request_title',
+] as const;
+
+export type GitHubEditor = HTMLTextAreaElement | HTMLInputElement;
+
 export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
   '[class*="CommentBox"]',
   '[data-component="CommentBox"]',
@@ -26,21 +35,32 @@ export function isGitHubIssuePage(pathname?: string): boolean {
 }
 
 /**
- * Validates if a target element is a supported GitHub textarea editor
+ * Validates if a target element is a supported GitHub editor
  * restricted to issue and pull request pages.
  */
 export function isSupportedGitHubEditor(
   target: unknown,
   pathname?: string
-): target is HTMLTextAreaElement {
+): target is GitHubEditor {
   if (!target || typeof target !== 'object') {
     return false;
   }
 
-  const el = target as Partial<HTMLTextAreaElement>;
-  if (el.tagName !== 'TEXTAREA' || !isGitHubIssuePage(pathname)) {
+  const el = target as Partial<HTMLInputElement>;
+  if (!isGitHubIssuePage(pathname)) {
     return false;
   }
+
+  if (el.tagName === 'INPUT') {
+    if (el.type !== 'text') return false;
+    if (typeof el.matches === 'function') {
+      return SUPPORTED_GITHUB_TITLE_SELECTORS.some((selector) => el.matches!(selector));
+    }
+    return el.id === 'issue_title' || el.id === 'pull_request_title' ||
+      el.name === 'issue[title]' || el.name === 'pull_request[title]';
+  }
+
+  if (el.tagName !== 'TEXTAREA') return false;
 
   // 1. Check classic GitHub issue/comment textarea selectors
   if (typeof el.matches === 'function') {
