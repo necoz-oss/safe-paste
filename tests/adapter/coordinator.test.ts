@@ -86,6 +86,55 @@ describe('Adapter: PasteSessionCoordinator', () => {
     coordinator.disposeAll();
   });
 
+  it.each(['\n', '\r\n', '\r\n\n\r'])(
+    'checks normalized title insertion and selection replacement for %j', async (newline) => {
+      const editor = Object.assign(createMockEditor('before OLD after'), {
+        tagName: 'INPUT', type: 'text', name: 'pull_request[title]',
+        selectionStart: 7, selectionEnd: 10,
+      }) as unknown as HTMLInputElement;
+      const secret = `ghp_${'a'.repeat(36)}`;
+      const findings = vi.fn();
+      const coordinator = new PasteSessionCoordinator({ onFindings: findings });
+      const event = createMockPasteEvent(editor, `prefix ${newline}${secret}${newline} suffix`);
+      coordinator.handlePasteEvent(event.event);
+      editor.value = `before prefix ${secret} suffix after`;
+      await waitForDeferredTask();
+      expect(findings).toHaveBeenCalledOnce();
+      expect(coordinator.executeRedaction(editor).success).toBe(true);
+      expect(editor.value).toBe('before prefix [REDACTED_GITHUB_PAT] suffix after');
+      expect(editor.selectionStart).toBe('before prefix [REDACTED_GITHUB_PAT] suffix'.length);
+      expect(editor.selectionEnd).toBe(editor.selectionStart);
+      expect(event.preventDefaultCalled).toBe(false);
+      coordinator.disposeAll();
+    }
+  );
+
+  it.each(['', '\r\n\n', ' \r\n\t '])('does not warn for empty or whitespace-only title paste %j', async (paste) => {
+    const editor = Object.assign(createMockEditor(), { tagName: 'INPUT', type: 'text', name: 'issue[title]' }) as unknown as HTMLInputElement;
+    const onFindings = vi.fn();
+    const coordinator = new PasteSessionCoordinator({ onFindings });
+    coordinator.handlePasteEvent(createMockPasteEvent(editor, paste).event);
+    editor.value = paste.replace(/[\r\n]/g, '');
+    await waitForDeferredTask();
+    expect(onFindings).not.toHaveBeenCalled();
+    expect(coordinator.getActiveSession(editor)).toBeUndefined();
+    coordinator.disposeAll();
+  });
+
+  it('rejects a title paste transformed differently from the expected insertion', async () => {
+    const editor = Object.assign(createMockEditor(), { tagName: 'INPUT', type: 'text', name: 'issue[title]' }) as unknown as HTMLInputElement;
+    const onFindings = vi.fn();
+    const detectFn = vi.fn();
+    const coordinator = new PasteSessionCoordinator({ onFindings, detectFn });
+    coordinator.handlePasteEvent(createMockPasteEvent(editor, 'secret\ntext').event);
+    editor.value = 'secret text';
+    await waitForDeferredTask();
+    expect(detectFn).not.toHaveBeenCalled();
+    expect(onFindings).not.toHaveBeenCalled();
+    expect(coordinator.getActiveSession(editor)).toBeUndefined();
+    coordinator.disposeAll();
+  });
+
   it('processes trusted paste on supported editor without calling preventDefault and yields safe sessionInfo', async () => {
     const editor = createMockEditor('Header: ');
     editor.selectionStart = 8;
