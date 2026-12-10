@@ -33,16 +33,16 @@ npm ci
 npm run check
 ```
 
-`npm ci` installs the committed lockfile. Keep `package-lock.json` in version control when changing development dependencies. There are no runtime dependencies; TypeScript checks types, Vite bundles the content script, and Vitest runs tests.
-
+`npm ci` installs the committed lockfile. Keep `package-lock.json` in version control when changing development dependencies. There are no runtime dependencies; TypeScript checks types, Vite bundles the content script, and Vitest runs tests, and Biome handles linting and formatting checks.
 | Command | Purpose |
 | --- | --- |
+| `npm run lint` | Check source and tests with Biome |
 | `npm run typecheck` | Strict checks, including a Core check without DOM or Node ambient types |
 | `npm test` | Run tests once |
 | `npm run test:watch` | Rerun tests during development |
 | `npm run build` | Produce the unpacked extension in `dist/` |
 | `npm run dev` | Rebuild on source changes; no server or hot reload client |
-| `npm run check` | Run type checks, tests, and build, as in CI |
+| `npm run check` | Run linting, type checks, tests, and build, as in CI |
 
 ## Load in Chrome or Edge
 

@@ -5,10 +5,10 @@ import { getCategoryLabel, getMaskedPreview } from '../../src/ui/preview';
 describe('UI Preview: getCategoryLabel', () => {
   it('maps known rule categories to human-friendly labels', () => {
     expect(getCategoryLabel('github_pat_classic')).toBe(
-      'GitHub Personal Access Token (Classic)'
+      'GitHub Personal Access Token (Classic)',
     );
     expect(getCategoryLabel('github_pat_fine_grained')).toBe(
-      'GitHub Personal Access Token (Fine-grained)'
+      'GitHub Personal Access Token (Fine-grained)',
     );
     expect(getCategoryLabel('openai_api_key')).toBe('OpenAI API Key');
     expect(getCategoryLabel('aws_access_key_id')).toBe('AWS Access Key ID');

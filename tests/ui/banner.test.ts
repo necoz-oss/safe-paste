@@ -6,8 +6,8 @@ import {
   hasActiveWarningBanner,
   mountWarningBanner,
 } from '../../src/ui/banner';
-import { createMockDocument, MockElement } from './helpers/mock-dom';
 import { BANNER_CSS } from '../../src/ui/theme';
+import { createMockDocument, MockElement } from './helpers/mock-dom';
 
 function createMockEditor(parent: MockElement): HTMLTextAreaElement {
   const editor = new MockElement('textarea');
@@ -31,12 +31,15 @@ const mockFindingFineGrained: Finding = {
   replacementText: '[REDACTED: github_pat]',
 };
 
-const mockFindings: readonly Finding[] = [mockFindingClassic, mockFindingFineGrained];
+const mockFindings: readonly Finding[] = [
+  mockFindingClassic,
+  mockFindingFineGrained,
+];
 
 function createMockSessionInfo(
   editor: HTMLTextAreaElement,
   findings: readonly Finding[] = mockFindings,
-  id = 'session_mock_1'
+  id = 'session_mock_1',
 ): PasteSessionInfo {
   return {
     sessionId: id,
@@ -85,9 +88,13 @@ describe('UI Banner: mountWarningBanner', () => {
     expect(bannerElem.textContent).toContain('Potential secret detected');
 
     // Verify category labels and masks are present
-    expect(bannerElem.textContent).toContain('GitHub Personal Access Token (Classic)');
+    expect(bannerElem.textContent).toContain(
+      'GitHub Personal Access Token (Classic)',
+    );
     expect(bannerElem.textContent).toContain('ghp_••••••••');
-    expect(bannerElem.textContent).toContain('GitHub Personal Access Token (Fine-grained)');
+    expect(bannerElem.textContent).toContain(
+      'GitHub Personal Access Token (Fine-grained)',
+    );
     expect(bannerElem.textContent).toContain('github_pat_••••••••');
 
     // Verify disclaimer
@@ -113,19 +120,28 @@ describe('UI Banner: mountWarningBanner', () => {
     const title = banner.querySelector('[class=sp-title]');
     const styles = banner.querySelector('style')?.textContent ?? '';
     expect(title?.textContent).toBe('Potential secret detected');
-    expect(banner.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(banner.querySelector('svg')?.querySelectorAll('path')).toHaveLength(3);
-    expect(banner.querySelector('[class=sp-brand]')?.textContent).toBe('SafePaste');
+    expect(banner.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(banner.querySelector('svg')?.querySelectorAll('path')).toHaveLength(
+      3,
+    );
+    expect(banner.querySelector('[class=sp-brand]')?.textContent).toBe(
+      'SafePaste',
+    );
     expect(styles).toContain('prefers-reduced-motion: reduce');
     expect(styles).toContain('animation: none');
     expect(styles).toContain('steps(25, end)');
-    expect(banner.querySelectorAll('button').map((button) => button.textContent)).toEqual([
-      'Redact', 'Dismiss',
-    ]);
+    expect(
+      banner.querySelectorAll('button').map((button) => button.textContent),
+    ).toEqual(['Redact', 'Dismiss']);
     expect(vi.getTimerCount()).toBe(1); // TTL only; animation uses no timers.
     handle.dismiss();
     expect(vi.getTimerCount()).toBe(0);
-    (doc as unknown as MockElement).dispatchEvent({ type: 'keydown', key: 'Escape' });
+    (doc as unknown as MockElement).dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+    });
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -150,8 +166,9 @@ describe('UI Banner: mountWarningBanner', () => {
       container: container as unknown as HTMLElement,
       onRedact: vi.fn().mockReturnValue({ success: false, error: 'Stale' }),
     });
-    (handle.element as unknown as MockElement).querySelectorAll('button')[0]!
-      .dispatchEvent({ type: 'click', isTrusted: true });
+    (handle.element as unknown as MockElement)
+      .querySelectorAll('button')[0]
+      ?.dispatchEvent({ type: 'click', isTrusted: true });
     expect(vi.getTimerCount()).toBe(2);
     handle.dismiss();
     expect(vi.getTimerCount()).toBe(0);
@@ -173,7 +190,9 @@ describe('UI Banner: mountWarningBanner', () => {
   });
 
   it('executes onRedact and unmounts banner upon clicking Redact button', () => {
-    const onRedact = vi.fn().mockReturnValue({ success: true, newText: 'redacted' });
+    const onRedact = vi
+      .fn()
+      .mockReturnValue({ success: true, newText: 'redacted' });
     const session = createMockSessionInfo(editor, [mockFindingClassic]);
 
     const handle = mountWarningBanner({
@@ -185,9 +204,9 @@ describe('UI Banner: mountWarningBanner', () => {
 
     const bannerElem = handle.element as unknown as MockElement;
     const redactBtn = bannerElem.querySelectorAll('button')[0];
-    expect(redactBtn).toBeDefined();
+    if (!redactBtn) throw new Error('Expected redact button');
 
-    redactBtn!.dispatchEvent({ type: 'click', isTrusted: true });
+    redactBtn.dispatchEvent({ type: 'click', isTrusted: true });
 
     expect(onRedact).toHaveBeenCalledTimes(1);
     expect(onRedact).toHaveBeenCalledWith(session);
@@ -210,8 +229,8 @@ describe('UI Banner: mountWarningBanner', () => {
     const redactBtn = bannerElem.querySelectorAll('button')[0];
     expect(redactBtn).toBeDefined();
 
-    redactBtn!.dispatchEvent({ type: 'click', isTrusted: false });
-    redactBtn!.dispatchEvent({ type: 'click' });
+    redactBtn?.dispatchEvent({ type: 'click', isTrusted: false });
+    redactBtn?.dispatchEvent({ type: 'click' });
 
     expect(onRedact).not.toHaveBeenCalled();
     expect(handle.isMounted()).toBe(true);
@@ -237,11 +256,11 @@ describe('UI Banner: mountWarningBanner', () => {
     const redactBtn = bannerElem.querySelectorAll('button')[0];
     expect(redactBtn).toBeDefined();
 
-    redactBtn!.dispatchEvent({ type: 'click', isTrusted: true });
+    redactBtn?.dispatchEvent({ type: 'click', isTrusted: true });
 
     expect(onRedact).toHaveBeenCalledTimes(1);
     expect(bannerElem.textContent).toContain('The editor content has changed.');
-    expect(redactBtn!.disabled).toBe(true);
+    expect(redactBtn?.disabled).toBe(true);
     expect(handle.isMounted()).toBe(true);
 
     // Fast-forward auto-dismiss timer on error
@@ -265,7 +284,7 @@ describe('UI Banner: mountWarningBanner', () => {
     const dismissBtn = bannerElem.querySelectorAll('button')[1];
     expect(dismissBtn).toBeDefined();
 
-    dismissBtn!.dispatchEvent({ type: 'click' });
+    dismissBtn?.dispatchEvent({ type: 'click' });
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledWith(session);
@@ -285,7 +304,10 @@ describe('UI Banner: mountWarningBanner', () => {
       onDismiss,
     });
 
-    (doc as unknown as MockElement).dispatchEvent({ type: 'keydown', key: 'Escape' });
+    (doc as unknown as MockElement).dispatchEvent({
+      type: 'keydown',
+      key: 'Escape',
+    });
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(handle.isMounted()).toBe(false);
@@ -293,7 +315,11 @@ describe('UI Banner: mountWarningBanner', () => {
 
   it('replaces existing banner when a new banner is mounted on the same editor', () => {
     const session1 = createMockSessionInfo(editor, [mockFindingClassic], 's1');
-    const session2 = createMockSessionInfo(editor, [mockFindingFineGrained], 's2');
+    const session2 = createMockSessionInfo(
+      editor,
+      [mockFindingFineGrained],
+      's2',
+    );
 
     const handle1 = mountWarningBanner({
       session: session1,
@@ -315,7 +341,9 @@ describe('UI Banner: mountWarningBanner', () => {
     expect(handle1.isMounted()).toBe(false);
     expect(handle2.isMounted()).toBe(true);
     expect(
-      container.children.filter((c) => c.getAttribute('data-safepaste-banner') === 'true').length
+      container.children.filter(
+        (c) => c.getAttribute('data-safepaste-banner') === 'true',
+      ).length,
     ).toBe(1);
   });
 
@@ -363,7 +391,9 @@ describe('UI Banner: mountWarningBanner', () => {
       expect(dismissed).toBe(true);
       expect(hasActiveWarningBanner(editor)).toBe(false);
       expect(handle.isMounted()).toBe(false);
-      expect(container.children).not.toContain(handle.element as unknown as MockElement);
+      expect(container.children).not.toContain(
+        handle.element as unknown as MockElement,
+      );
       expect(onDismiss).toHaveBeenCalledTimes(1);
 
       // Calling dismissWarningBanner again when unmounted returns false
@@ -373,7 +403,9 @@ describe('UI Banner: mountWarningBanner', () => {
 
   it('mounts banner outside Primer span/Textarea wrapper to preserve editor width', () => {
     const commentBox = new MockElement('div');
-    const textareaWrapper = new MockElement('span') as MockElement & { className?: string };
+    const textareaWrapper = new MockElement('span') as MockElement & {
+      className?: string;
+    };
     textareaWrapper.className = 'prc-Textarea-TextAreaWrapper-xyz';
     const footer = new MockElement('div');
 

@@ -65,7 +65,7 @@ describe('Security & Privacy Boundaries (MVP)', () => {
       for (const pattern of forbiddenNetworkPatterns) {
         expect(
           pattern.test(content),
-          `Disallowed network or dynamic execution pattern (${pattern}) found in ${path.relative(srcDir, file)}`
+          `Disallowed network or dynamic execution pattern (${pattern}) found in ${path.relative(srcDir, file)}`,
         ).toBe(false);
       }
     }
@@ -85,7 +85,7 @@ describe('Security & Privacy Boundaries (MVP)', () => {
       for (const pattern of forbiddenStoragePatterns) {
         expect(
           pattern.test(content),
-          `Disallowed persistent storage pattern (${pattern}) found in ${path.relative(srcDir, file)}`
+          `Disallowed persistent storage pattern (${pattern}) found in ${path.relative(srcDir, file)}`,
         ).toBe(false);
       }
     }
@@ -104,7 +104,7 @@ describe('Security & Privacy Boundaries (MVP)', () => {
       for (const pattern of unsafeDomPatterns) {
         expect(
           pattern.test(content),
-          `Unsafe HTML injection pattern (${pattern}) found in ${path.relative(srcDir, file)}`
+          `Unsafe HTML injection pattern (${pattern}) found in ${path.relative(srcDir, file)}`,
         ).toBe(false);
       }
     }
@@ -119,7 +119,14 @@ describe('Security & Privacy Boundaries (MVP)', () => {
       replacementText: '[REDACTED]',
     };
 
-    const forbiddenFindingKeys = ['rawSecret', 'raw', 'secret', 'value', 'token', 'pastedText'];
+    const forbiddenFindingKeys = [
+      'rawSecret',
+      'raw',
+      'secret',
+      'value',
+      'token',
+      'pastedText',
+    ];
     for (const key of forbiddenFindingKeys) {
       expect(sampleFinding).not.toHaveProperty(key);
     }
@@ -147,7 +154,7 @@ describe('Security & Privacy Boundaries (MVP)', () => {
     for (const pattern of forbiddenInBundle) {
       expect(
         pattern.test(bundleContent),
-        `Built bundle dist/content-script.js contains forbidden API (${pattern})`
+        `Built bundle dist/content-script.js contains forbidden API (${pattern})`,
       ).toBe(false);
     }
   });

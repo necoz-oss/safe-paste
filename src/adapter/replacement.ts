@@ -1,4 +1,4 @@
-import { validateSessionIntegrity, type PasteSession } from './session';
+import { type PasteSession, validateSessionIntegrity } from './session';
 
 export type ReplacementResult =
   | {
@@ -7,7 +7,11 @@ export type ReplacementResult =
     }
   | {
       readonly success: false;
-      readonly reason: 'expired' | 'stale' | 'invalid_status' | 'editor_detached';
+      readonly reason:
+        | 'expired'
+        | 'stale'
+        | 'invalid_status'
+        | 'editor_detached';
       readonly error: string;
     };
 
@@ -18,7 +22,7 @@ export type ReplacementResult =
 export function applyRedactionToEditor(
   session: PasteSession,
   redactedPastedText: string,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): ReplacementResult {
   const editor = session.editor;
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { detect } from '../../../src/core/detect';
 import {
+  defaultMvpRules,
   githubPatClassicRule,
   githubPatFineGrainedRule,
-  defaultMvpRules,
 } from '../../../src/core/rules/github_pat';
-import { detect } from '../../../src/core/detect';
 
 describe('GitHub PAT Detector Rules', () => {
   // Synthetic test tokens (40 chars and 93 chars respectively)
@@ -17,11 +17,15 @@ describe('GitHub PAT Detector Rules', () => {
       expect(githubPatClassicRule.id).toBe('github_pat_classic');
       expect(githubPatClassicRule.category).toBe('github_pat_classic');
       expect(githubPatClassicRule.mask).toBe('ghp_••••••••');
-      expect(githubPatClassicRule.replacementText).toBe('[REDACTED_GITHUB_PAT]');
+      expect(githubPatClassicRule.replacementText).toBe(
+        '[REDACTED_GITHUB_PAT]',
+      );
     });
 
     it('detects a standalone Classic PAT range', () => {
-      const ranges = Array.from(githubPatClassicRule.detect(syntheticClassicPat));
+      const ranges = Array.from(
+        githubPatClassicRule.detect(syntheticClassicPat),
+      );
       expect(ranges.length).toBe(1);
       expect(ranges[0]).toEqual({ start: 0, end: 40 });
     });
@@ -74,14 +78,22 @@ describe('GitHub PAT Detector Rules', () => {
       const suffixBound = `${syntheticClassicPat}_suffix`;
       const innerBound = `abc${syntheticClassicPat}xyz`;
 
-      expect(Array.from(githubPatClassicRule.detect(prefixBound)).length).toBe(0);
-      expect(Array.from(githubPatClassicRule.detect(suffixBound)).length).toBe(0);
-      expect(Array.from(githubPatClassicRule.detect(innerBound)).length).toBe(0);
+      expect(Array.from(githubPatClassicRule.detect(prefixBound)).length).toBe(
+        0,
+      );
+      expect(Array.from(githubPatClassicRule.detect(suffixBound)).length).toBe(
+        0,
+      );
+      expect(Array.from(githubPatClassicRule.detect(innerBound)).length).toBe(
+        0,
+      );
     });
 
     it('rejects tokens containing invalid characters (e.g. hyphens or special symbols)', () => {
       const invalidChars = 'ghp_0123456789ABCDEFGHI-KLMNOPQRSTUVWXYZ';
-      expect(Array.from(githubPatClassicRule.detect(invalidChars)).length).toBe(0);
+      expect(Array.from(githubPatClassicRule.detect(invalidChars)).length).toBe(
+        0,
+      );
     });
 
     it('handles adjacent punctuation correctly (brackets, quotes, commas)', () => {
@@ -96,11 +108,15 @@ describe('GitHub PAT Detector Rules', () => {
       expect(githubPatFineGrainedRule.id).toBe('github_pat_fine_grained');
       expect(githubPatFineGrainedRule.category).toBe('github_pat_fine_grained');
       expect(githubPatFineGrainedRule.mask).toBe('github_pat_••••••••');
-      expect(githubPatFineGrainedRule.replacementText).toBe('[REDACTED_GITHUB_PAT]');
+      expect(githubPatFineGrainedRule.replacementText).toBe(
+        '[REDACTED_GITHUB_PAT]',
+      );
     });
 
     it('detects a standalone Fine-grained PAT range', () => {
-      const ranges = Array.from(githubPatFineGrainedRule.detect(syntheticFineGrainedPat));
+      const ranges = Array.from(
+        githubPatFineGrainedRule.detect(syntheticFineGrainedPat),
+      );
       expect(ranges.length).toBe(1);
       expect(ranges[0]).toEqual({ start: 0, end: 93 });
     });
@@ -118,15 +134,21 @@ describe('GitHub PAT Detector Rules', () => {
 
     it('rejects Fine-grained PAT with incorrect payload length', () => {
       const tooShort = syntheticFineGrainedPat.slice(0, 92);
-      const tooLong = syntheticFineGrainedPat + '0';
+      const tooLong = `${syntheticFineGrainedPat}0`;
 
-      expect(Array.from(githubPatFineGrainedRule.detect(tooShort)).length).toBe(0);
-      expect(Array.from(githubPatFineGrainedRule.detect(tooLong)).length).toBe(0);
+      expect(Array.from(githubPatFineGrainedRule.detect(tooShort)).length).toBe(
+        0,
+      );
+      expect(Array.from(githubPatFineGrainedRule.detect(tooLong)).length).toBe(
+        0,
+      );
     });
 
     it('rejects embedded Fine-grained PATs bounded by word characters', () => {
       const embedded = `token_${syntheticFineGrainedPat}_test`;
-      expect(Array.from(githubPatFineGrainedRule.detect(embedded)).length).toBe(0);
+      expect(Array.from(githubPatFineGrainedRule.detect(embedded)).length).toBe(
+        0,
+      );
     });
   });
 
@@ -141,23 +163,32 @@ describe('GitHub PAT Detector Rules', () => {
       const classicStart = mixed.indexOf(syntheticClassicPat);
       const fineStart = mixed.indexOf(syntheticFineGrainedPat);
 
-      const classicFinding = result.findings[0]!;
+      const classicFinding = result.findings.at(0);
+      if (!classicFinding)
+        throw new Error('Expected classic GitHub PAT finding');
+
       expect(classicFinding.category).toBe('github_pat_classic');
       expect(classicFinding.mask).toBe('ghp_••••••••');
       expect(classicFinding.replacementText).toBe('[REDACTED_GITHUB_PAT]');
-      expect(classicFinding.id).toBe(`github_pat_classic_${classicStart}_${classicStart + 40}`);
+      expect(classicFinding.id).toBe(
+        `github_pat_classic_${classicStart}_${classicStart + 40}`,
+      );
 
-      const fineFinding = result.findings[1]!;
+      const fineFinding = result.findings.at(1);
+      if (!fineFinding)
+        throw new Error('Expected fine-grained GitHub PAT finding');
+
       expect(fineFinding.category).toBe('github_pat_fine_grained');
       expect(fineFinding.mask).toBe('github_pat_••••••••');
       expect(fineFinding.replacementText).toBe('[REDACTED_GITHUB_PAT]');
-      expect(fineFinding.id).toBe(`github_pat_fine_grained_${fineStart}_${fineStart + 93}`);
+      expect(fineFinding.id).toBe(
+        `github_pat_fine_grained_${fineStart}_${fineStart + 93}`,
+      );
     });
-
     it('is immune to catastrophic backtracking (ReDoS test)', () => {
       // Highly repetitive near-match string
-      const evilPrefix = 'ghp_' + 'A'.repeat(35);
-      const evilString = evilPrefix.repeat(100) + '!';
+      const evilPrefix = `ghp_${'A'.repeat(35)}`;
+      const evilString = `${evilPrefix.repeat(100)}!`;
 
       const startTime = performance.now();
       const ranges = Array.from(githubPatClassicRule.detect(evilString));
@@ -169,10 +200,13 @@ describe('GitHub PAT Detector Rules', () => {
     });
 
     it('satisfies Zero Secret Retention: finding never stores raw token value', () => {
-      const result = detect(syntheticClassicPat, { rules: [githubPatClassicRule] });
+      const result = detect(syntheticClassicPat, {
+        rules: [githubPatClassicRule],
+      });
       expect(result.status).toBe('findings');
       expect(result.findings.length).toBe(1);
-      const finding = result.findings[0]!;
+      const finding = result.findings.at(0);
+      if (!finding) throw new Error('Expected a finding');
 
       expect(Object.keys(finding)).toEqual([
         'id',

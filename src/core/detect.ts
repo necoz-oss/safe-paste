@@ -1,5 +1,7 @@
 import { resolveOverlaps } from './overlap';
 import { validateRange } from './range';
+import { defaultMvpRules } from './rules/github_pat';
+import type { DetectionResult, DetectOptions, Finding } from './types';
 import { defaultRules } from './rules';
 import type {
   DetectionResult,
@@ -18,7 +20,7 @@ export const DEFAULT_MAX_FINDINGS = 50;
  */
 export function detect(
   text: string,
-  options: DetectOptions = {}
+  options: DetectOptions = {},
 ): DetectionResult {
   const maxInputLength = options.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH;
   const maxFindings = options.maxFindings ?? DEFAULT_MAX_FINDINGS;

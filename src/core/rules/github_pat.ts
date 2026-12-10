@@ -41,9 +41,12 @@ export const githubPatClassicRule: DetectorRule = {
   replacementText: '[REDACTED_GITHUB_PAT]',
   *detect(text: string): Iterable<TextRange> {
     const regex = new RegExp(GITHUB_PAT_CLASSIC_REGEX.source, 'g');
-    let match: RegExpExecArray | null;
 
-    while ((match = regex.exec(text)) !== null) {
+    for (
+      let match = regex.exec(text);
+      match !== null;
+      match = regex.exec(text)
+    ) {
       yield {
         start: match.index,
         end: match.index + match[0].length,
@@ -63,9 +66,12 @@ export const githubPatFineGrainedRule: DetectorRule = {
   replacementText: '[REDACTED_GITHUB_PAT]',
   *detect(text: string): Iterable<TextRange> {
     const regex = new RegExp(GITHUB_PAT_FINE_GRAINED_REGEX.source, 'g');
-    let match: RegExpExecArray | null;
 
-    while ((match = regex.exec(text)) !== null) {
+    for (
+      let match = regex.exec(text);
+      match !== null;
+      match = regex.exec(text)
+    ) {
       yield {
         start: match.index,
         end: match.index + match[0].length,

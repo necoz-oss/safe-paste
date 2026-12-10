@@ -24,7 +24,10 @@ function createMockTextarea(initialValue: string): {
     },
   };
 
-  return { textarea: state as unknown as HTMLTextAreaElement, dispatchedEvents };
+  return {
+    textarea: state as unknown as HTMLTextAreaElement,
+    dispatchedEvents,
+  };
 }
 
 const mockFinding: Finding = {
@@ -111,7 +114,11 @@ describe('Adapter: applyRedactionToEditor', () => {
       createdAt,
     });
 
-    const result = applyRedactionToEditor(session, '[REDACTED]', createdAt + 6_000);
+    const result = applyRedactionToEditor(
+      session,
+      '[REDACTED]',
+      createdAt + 6_000,
+    );
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.reason).toBe('expired');

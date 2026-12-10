@@ -19,6 +19,8 @@ export function initSafePaste(root: Document | HTMLElement = document): () => vo
     onFindings: (session) => {
       mountWarningBanner({
         session,
+        onRedact: (activeSession) =>
+          coordinator.executeRedaction(activeSession),
         ...(doc ? { doc } : {}),
         onRedact: (activeSession) => coordinator.executeRedaction(activeSession),
         onDismiss: (activeSession) => coordinator.dismissSession(activeSession),

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   createPasteSession,
+  DEFAULT_SESSION_TTL_MS,
   disposePasteSession,
   getSessionPastedText,
   isSessionExpired,
   validateSessionIntegrity,
-  DEFAULT_SESSION_TTL_MS,
 } from '../../src/adapter/session';
 import type { Finding } from '../../src/core/types';
 
@@ -80,7 +80,11 @@ describe('Adapter: PasteSession', () => {
       createdAt: now,
     });
 
-    const result = validateSessionIntegrity(session, 'exact snapshot content', now + 1_000);
+    const result = validateSessionIntegrity(
+      session,
+      'exact snapshot content',
+      now + 1_000,
+    );
     expect(result.valid).toBe(true);
   });
 
@@ -95,7 +99,11 @@ describe('Adapter: PasteSession', () => {
       createdAt: now,
     });
 
-    const result = validateSessionIntegrity(session, 'modified content', now + 1_000);
+    const result = validateSessionIntegrity(
+      session,
+      'modified content',
+      now + 1_000,
+    );
     expect(result.valid).toBe(false);
     if (!result.valid) {
       expect(result.reason).toBe('stale');
@@ -117,7 +125,11 @@ describe('Adapter: PasteSession', () => {
       createdAt,
     });
 
-    const result = validateSessionIntegrity(session, 'content', createdAt + 15_000);
+    const result = validateSessionIntegrity(
+      session,
+      'content',
+      createdAt + 15_000,
+    );
     expect(result.valid).toBe(false);
     if (!result.valid) {
       expect(result.reason).toBe('expired');

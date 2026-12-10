@@ -20,7 +20,9 @@ export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
 export function isGitHubIssuePage(pathname?: string): boolean {
   const path =
     pathname ??
-    (typeof window !== 'undefined' && window.location ? window.location.pathname : '');
+    (typeof window !== 'undefined' && window.location
+      ? window.location.pathname
+      : '');
 
   return /^\/[^/]+\/[^/]+\/(?:issues|pull)(?:\/|\?|#|$)/i.test(path);
 }
@@ -31,7 +33,7 @@ export function isGitHubIssuePage(pathname?: string): boolean {
  */
 export function isSupportedGitHubEditor(
   target: unknown,
-  pathname?: string
+  pathname?: string,
 ): target is HTMLTextAreaElement {
   if (!target || typeof target !== 'object') {
     return false;
