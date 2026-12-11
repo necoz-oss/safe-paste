@@ -50,6 +50,16 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       { name: 'issue[title]' }, { name: 'pull_request[title]' },
       { id: 'issue_title' }, { id: 'pull_request_title' },
     ].map((attributes) => ({ tagName: 'INPUT', type: 'text', ...attributes }));
+    const newIssuePath = '/necoz-oss/safe-paste/issues/new';
+    const newIssueTitle = {
+      tagName: 'INPUT',
+      type: 'text',
+      id: '_R_2n9b7f1cb6_',
+      name: null,
+      matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"][data-component="input"]',
+      closest: (selector: string) =>
+        selector === 'div[class*="CreateIssueFormTitle"][class*="TitleInputContainer"]' ? {} : null,
+    };
 
     it.each([...classicEditors, ...fallbackEditors, ...modernEditors, ...titleEditors, ...fallbackTitles])(
       'scopes each supported selector to issue and pull request pages: %o',
@@ -65,17 +75,8 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
     );
 
     it('recognizes the React title input only on the New Issue route', () => {
-      const title = {
-        tagName: 'INPUT',
-        type: 'text',
-        id: '_R_2n9b7f1cb6_',
-        name: null,
-        matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"]',
-      };
-      const issuePath = '/necoz-oss/safe-paste/issues/new';
-
-      expect(isSupportedGitHubEditor(title, issuePath)).toBe(true);
-      expect(isSupportedGitHubEditor({ ...title, id: '_R_other_' }, issuePath)).toBe(true);
+      expect(isSupportedGitHubEditor(newIssueTitle, newIssuePath)).toBe(true);
+      expect(isSupportedGitHubEditor({ ...newIssueTitle, id: '_R_other_' }, newIssuePath)).toBe(true);
       for (const path of [
         ...unsupportedPaths,
         '/necoz-oss/safe-paste/issues',
@@ -83,21 +84,31 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
         '/necoz-oss/safe-paste/issues/new/extra',
         '/necoz-oss/safe-paste/pull/49',
       ]) {
-        expect(isSupportedGitHubEditor(title, path), path).toBe(false);
+        expect(isSupportedGitHubEditor(newIssueTitle, path), path).toBe(false);
       }
     });
 
-    it('rejects search and generic text inputs on the New Issue route', () => {
-      const issuePath = '/necoz-oss/safe-paste/issues/new';
-      const titleSelector = 'input[type="text"][aria-label="Add a title"]';
+    it('rejects a matching input outside the title container on the New Issue route', () => {
+      const { closest: _closest, ...input } = newIssueTitle;
+      const inputInForm = {
+        ...input,
+        closest: (selector: string) => selector === 'div[class*="CreateIssueFormWrapper"]' ? {} : null,
+      };
+      expect(isSupportedGitHubEditor(inputInForm, newIssuePath)).toBe(false);
+      expect(isSupportedGitHubEditor(input, newIssuePath)).toBe(false);
+    });
 
-      expect(isSupportedGitHubEditor({
-        tagName: 'INPUT', type: 'text', matches: (selector: string) => selector === 'input[type="text"][aria-label="Search"]',
-      }, issuePath)).toBe(false);
-      expect(isSupportedGitHubEditor({
-        tagName: 'INPUT', type: 'search', matches: (selector: string) => selector === titleSelector,
-      }, issuePath)).toBe(false);
-      expect(isSupportedGitHubEditor({ tagName: 'INPUT', type: 'text', matches: () => false }, issuePath)).toBe(false);
+    it('rejects other inputs even inside the New Issue title container', () => {
+      const otherInputSelectors = [
+        'input[type="text"][aria-label="Search"][data-component="input"]',
+        'input[type="text"][aria-label="Add a title"]',
+        'input[type="text"][data-component="input"]',
+      ];
+      for (const matched of otherInputSelectors) {
+        const input = { ...newIssueTitle, matches: (selector: string) => selector === matched };
+        expect(isSupportedGitHubEditor(input, newIssuePath), matched).toBe(false);
+      }
+      expect(isSupportedGitHubEditor({ ...newIssueTitle, type: 'search' }, newIssuePath)).toBe(false);
     });
 
     it('rejects unrelated textareas and non-textarea targets on supported pages', () => {

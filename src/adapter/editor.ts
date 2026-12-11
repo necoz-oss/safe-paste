@@ -13,7 +13,9 @@ export const SUPPORTED_GITHUB_TITLE_SELECTORS = [
   'input#pull_request_title',
 ] as const;
 
-const NEW_ISSUE_TITLE_SELECTOR = 'input[type="text"][aria-label="Add a title"]';
+const NEW_ISSUE_TITLE_SELECTOR = 'input[type="text"][aria-label="Add a title"][data-component="input"]';
+// Match the CSS module and local class names across build-specific hash changes.
+const NEW_ISSUE_TITLE_CONTAINER_SELECTOR = 'div[class*="CreateIssueFormTitle"][class*="TitleInputContainer"]';
 const NEW_ISSUE_PATH = /^\/[^/]+\/[^/]+\/issues\/new\/?$/;
 
 export type GitHubEditor = HTMLTextAreaElement | HTMLInputElement;
@@ -59,7 +61,9 @@ export function isSupportedGitHubEditor(
     if (typeof el.matches === 'function') {
       return (
         SUPPORTED_GITHUB_TITLE_SELECTORS.some((selector) => el.matches!(selector)) ||
-        (NEW_ISSUE_PATH.test(pathname) && el.matches(NEW_ISSUE_TITLE_SELECTOR))
+        (NEW_ISSUE_PATH.test(pathname) &&
+          el.matches(NEW_ISSUE_TITLE_SELECTOR) &&
+          Boolean(el.closest?.(NEW_ISSUE_TITLE_CONTAINER_SELECTOR)))
       );
     }
     return el.id === 'issue_title' || el.id === 'pull_request_title' ||

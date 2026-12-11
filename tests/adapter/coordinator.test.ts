@@ -34,7 +34,9 @@ function createMockNewIssueTitle(initialValue: string): HTMLInputElement {
     type: 'text',
     id: '_R_2n9b7f1cb6_',
     name: null,
-    matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"]',
+    matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"][data-component="input"]',
+    closest: (selector: string) =>
+      selector === 'div[class*="CreateIssueFormTitle"][class*="TitleInputContainer"]' ? {} : null,
   }) as unknown as HTMLInputElement;
 }
 
@@ -73,6 +75,9 @@ describe('Adapter: PasteSessionCoordinator', () => {
     coordinator.handlePasteEvent(event);
     vi.stubGlobal('window', { location: { pathname: '/org/repo/issues/42' } });
     coordinator.handlePasteEvent({ isTrusted: true, target: { tagName: 'INPUT' }, get clipboardData() { readClipboard(); return null; } } as unknown as ClipboardEvent);
+    vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/issues/new' } });
+    const lookalike = Object.assign(createMockNewIssueTitle(''), { closest: () => null });
+    coordinator.handlePasteEvent({ isTrusted: true, target: lookalike, get clipboardData() { readClipboard(); return null; } } as unknown as ClipboardEvent);
     expect(readClipboard).not.toHaveBeenCalled();
   });
 
