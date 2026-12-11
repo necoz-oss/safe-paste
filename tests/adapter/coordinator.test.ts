@@ -28,25 +28,33 @@ function createMockEditor(initialValue = ''): HTMLTextAreaElement {
   return state as unknown as HTMLTextAreaElement;
 }
 
+function createMockNewIssueTitle(initialValue: string): HTMLInputElement {
+  return Object.assign(createMockEditor(initialValue), {
+    tagName: 'INPUT',
+    type: 'text',
+    id: '_R_2n9b7f1cb6_',
+    name: null,
+    matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"]',
+  }) as unknown as HTMLInputElement;
+}
+
 function createMockPasteEvent(
   target: unknown,
   pastedText: string,
   isTrusted = true
-): { event: ClipboardEvent; preventDefaultCalled: boolean } {
-  let preventDefaultCalled = false;
+) {
+  const preventDefault = vi.fn();
   const event = {
     isTrusted,
     target,
     clipboardData: {
       getData: (type: string) => (type === 'text/plain' ? pastedText : ''),
     },
-    preventDefault() {
-      preventDefaultCalled = true;
-    },
+    preventDefault,
     stopPropagation() {},
   } as unknown as ClipboardEvent;
 
-  return { event, preventDefaultCalled };
+  return { event, preventDefault };
 }
 
 const waitForDeferredTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -68,21 +76,46 @@ describe('Adapter: PasteSessionCoordinator', () => {
     expect(readClipboard).not.toHaveBeenCalled();
   });
 
-  it('warns and redacts a title paste without blocking native insertion', async () => {
-    const editor = Object.assign(createMockEditor('[Bug] '), {
-      tagName: 'INPUT', type: 'text', name: 'issue[title]',
-    }) as unknown as HTMLInputElement;
+  it('warns and redacts a trusted paste in the React issue title without blocking insertion', async () => {
+    vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/issues/new' } });
+    const editor = createMockNewIssueTitle('[Bug] OLD after');
+    editor.setSelectionRange(6, 9);
     const onFindings = vi.fn();
     const coordinator = new PasteSessionCoordinator({ onFindings });
     const secret = `ghp_${'a'.repeat(36)}`;
-    const paste = createMockPasteEvent(editor, `${secret}\n`);
+
+    const synthetic = createMockPasteEvent(editor, secret, false);
+    const readClipboard = vi.spyOn(synthetic.event.clipboardData!, 'getData');
+    coordinator.handlePasteEvent(synthetic.event);
+    expect(readClipboard).not.toHaveBeenCalled();
+    expect(coordinator.getPendingCount()).toBe(0);
+
+    const paste = createMockPasteEvent(editor, secret);
     coordinator.handlePasteEvent(paste.event);
-    expect(paste.preventDefaultCalled).toBe(false);
-    editor.value = `[Bug] ${secret}`;
+    expect(paste.preventDefault).not.toHaveBeenCalled();
+    editor.value = `[Bug] ${secret} after`;
     await waitForDeferredTask();
     expect(onFindings).toHaveBeenCalledOnce();
     expect(coordinator.executeRedaction(editor).success).toBe(true);
-    expect(editor.value).toBe('[Bug] [REDACTED_GITHUB_PAT]');
+    expect(editor.value).toBe('[Bug] [REDACTED_GITHUB_PAT] after');
+    coordinator.disposeAll();
+  });
+
+  it.each(['stale', 'expired'] as const)('preserves edits to the React issue title when redaction is %s', async (reason) => {
+    vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/issues/new' } });
+    const editor = createMockNewIssueTitle('[Bug] ');
+    const coordinator = new PasteSessionCoordinator();
+    const secret = `ghp_${'a'.repeat(36)}`;
+    coordinator.handlePasteEvent(createMockPasteEvent(editor, secret).event);
+    editor.value = `[Bug] ${secret}`;
+    await waitForDeferredTask();
+
+    const session = coordinator.getActiveSession(editor)!;
+    const editedTitle = `[Updated] ${secret}`;
+    editor.value = editedTitle;
+    const now = reason === 'expired' ? session.createdAt + session.ttlMs : session.createdAt;
+    expect(coordinator.executeRedaction(session, now)).toMatchObject({ success: false, reason });
+    expect(editor.value).toBe(editedTitle);
     coordinator.disposeAll();
   });
 
@@ -104,7 +137,7 @@ describe('Adapter: PasteSessionCoordinator', () => {
       expect(editor.value).toBe('before prefix [REDACTED_GITHUB_PAT] suffix after');
       expect(editor.selectionStart).toBe('before prefix [REDACTED_GITHUB_PAT] suffix'.length);
       expect(editor.selectionEnd).toBe(editor.selectionStart);
-      expect(event.preventDefaultCalled).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
       coordinator.disposeAll();
     }
   );
@@ -171,11 +204,11 @@ describe('Adapter: PasteSessionCoordinator', () => {
     });
 
     const pastedText = 'secret_token_123';
-    const { event, preventDefaultCalled } = createMockPasteEvent(editor, pastedText, true);
+    const { event, preventDefault } = createMockPasteEvent(editor, pastedText, true);
 
     // Native browser updates editor value after paste event returns
     coordinator.handlePasteEvent(event);
-    expect(preventDefaultCalled).toBe(false);
+    expect(preventDefault).not.toHaveBeenCalled();
 
     // Detection is deferred and not yet called synchronously during event capture
     expect(detectCallCount).toBe(0);

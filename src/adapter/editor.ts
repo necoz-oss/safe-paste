@@ -13,6 +13,9 @@ export const SUPPORTED_GITHUB_TITLE_SELECTORS = [
   'input#pull_request_title',
 ] as const;
 
+const NEW_ISSUE_TITLE_SELECTOR = 'input[type="text"][aria-label="Add a title"]';
+const NEW_ISSUE_PATH = /^\/[^/]+\/[^/]+\/issues\/new\/?$/;
+
 export type GitHubEditor = HTMLTextAreaElement | HTMLInputElement;
 
 export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
@@ -40,7 +43,7 @@ export function isGitHubIssuePage(pathname?: string): boolean {
  */
 export function isSupportedGitHubEditor(
   target: unknown,
-  pathname?: string
+  pathname = globalThis.window?.location?.pathname ?? ''
 ): target is GitHubEditor {
   if (!target || typeof target !== 'object') {
     return false;
@@ -54,7 +57,10 @@ export function isSupportedGitHubEditor(
   if (el.tagName === 'INPUT') {
     if (el.type !== 'text') return false;
     if (typeof el.matches === 'function') {
-      return SUPPORTED_GITHUB_TITLE_SELECTORS.some((selector) => el.matches!(selector));
+      return (
+        SUPPORTED_GITHUB_TITLE_SELECTORS.some((selector) => el.matches!(selector)) ||
+        (NEW_ISSUE_PATH.test(pathname) && el.matches(NEW_ISSUE_TITLE_SELECTOR))
+      );
     }
     return el.id === 'issue_title' || el.id === 'pull_request_title' ||
       el.name === 'issue[title]' || el.name === 'pull_request[title]';

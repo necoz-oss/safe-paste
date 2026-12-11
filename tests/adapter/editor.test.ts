@@ -64,6 +64,42 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       }
     );
 
+    it('recognizes the React title input only on the New Issue route', () => {
+      const title = {
+        tagName: 'INPUT',
+        type: 'text',
+        id: '_R_2n9b7f1cb6_',
+        name: null,
+        matches: (selector: string) => selector === 'input[type="text"][aria-label="Add a title"]',
+      };
+      const issuePath = '/necoz-oss/safe-paste/issues/new';
+
+      expect(isSupportedGitHubEditor(title, issuePath)).toBe(true);
+      expect(isSupportedGitHubEditor({ ...title, id: '_R_other_' }, issuePath)).toBe(true);
+      for (const path of [
+        ...unsupportedPaths,
+        '/necoz-oss/safe-paste/issues',
+        '/necoz-oss/safe-paste/issues/21',
+        '/necoz-oss/safe-paste/issues/new/extra',
+        '/necoz-oss/safe-paste/pull/49',
+      ]) {
+        expect(isSupportedGitHubEditor(title, path), path).toBe(false);
+      }
+    });
+
+    it('rejects search and generic text inputs on the New Issue route', () => {
+      const issuePath = '/necoz-oss/safe-paste/issues/new';
+      const titleSelector = 'input[type="text"][aria-label="Add a title"]';
+
+      expect(isSupportedGitHubEditor({
+        tagName: 'INPUT', type: 'text', matches: (selector: string) => selector === 'input[type="text"][aria-label="Search"]',
+      }, issuePath)).toBe(false);
+      expect(isSupportedGitHubEditor({
+        tagName: 'INPUT', type: 'search', matches: (selector: string) => selector === titleSelector,
+      }, issuePath)).toBe(false);
+      expect(isSupportedGitHubEditor({ tagName: 'INPUT', type: 'text', matches: () => false }, issuePath)).toBe(false);
+    });
+
     it('rejects unrelated textareas and non-textarea targets on supported pages', () => {
       for (const target of [
         { tagName: 'TEXTAREA', name: 'post_body' },
