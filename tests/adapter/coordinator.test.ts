@@ -3,8 +3,9 @@ import { initPasteAdapter, PasteSessionCoordinator } from '../../src/adapter/coo
 import { initSafePaste } from '../../src/adapter/content-script';
 import type { PasteSessionInfo } from '../../src/adapter/session';
 import type { DetectionResult } from '../../src/core/types';
-import { hasActiveWarningBanner } from '../../src/ui';
+import { dismissWarningBanner, hasActiveWarningBanner } from '../../src/ui';
 import { createMockDocument, MockElement } from '../ui/helpers/mock-dom';
+import { createMockPullRequestTitle } from './helpers/pull-request-title';
 
 function createMockEditor(initialValue = ''): HTMLTextAreaElement {
   const events: Event[] = [];
@@ -106,6 +107,56 @@ describe('Adapter: PasteSessionCoordinator', () => {
     coordinator.disposeAll();
   });
 
+  it.each([
+    { action: 'Redact', edited: false },
+    { action: 'Dismiss', edited: false },
+    { action: 'Redact', edited: true },
+  ])('handles $action after a trusted paste into the React PR title (edited: $edited)', async ({ action, edited }) => {
+    vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/pull/49' } });
+    const doc = createMockDocument();
+    const root = doc as unknown as MockElement;
+    const container = new MockElement('div');
+    const title = Object.assign(new MockElement('INPUT'), createMockPullRequestTitle(), {
+      value: 'Fix OLD today',
+      selectionStart: 4,
+      selectionEnd: 7,
+      isConnected: true,
+    });
+    container.appendChild(title);
+    const cleanup = initSafePaste(doc);
+
+    try {
+      const secret = `ghp_${'a'.repeat(36)}`;
+      const paste = createMockPasteEvent(title, secret);
+      root.dispatchEvent({ ...paste.event, type: 'paste' });
+      expect(paste.preventDefault).not.toHaveBeenCalled();
+      title.value = `Fix ${secret} today`;
+      await waitForDeferredTask();
+
+      const banner = container.querySelector('[data-safepaste-banner]');
+      expect(banner?.textContent).toContain('Potential secret detected');
+      expect(banner?.textContent).not.toContain(secret);
+      expect(title.value).toBe(`Fix ${secret} today`);
+
+      const currentValue = edited ? `Fix ${secret} tomorrow` : title.value;
+      title.value = currentValue;
+      const button = banner?.querySelectorAll('button').find((button) => button.textContent === action);
+      expect(button).toBeDefined();
+      button!.dispatchEvent({ type: 'click', isTrusted: true });
+      const expected = action === 'Redact' && !edited ? 'Fix [REDACTED_GITHUB_PAT] today' : currentValue;
+      expect(title.value).toBe(expected);
+      const activeBanner = container.querySelector('[data-safepaste-banner]');
+      if (edited) {
+        expect(activeBanner?.textContent).toContain('The editor content has changed.');
+      } else {
+        expect(activeBanner).toBeNull();
+      }
+    } finally {
+      dismissWarningBanner(title as unknown as HTMLInputElement);
+      cleanup();
+    }
+  });
+
   it.each(['stale', 'expired'] as const)('preserves edits to the React issue title when redaction is %s', async (reason) => {
     vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/issues/new' } });
     const editor = createMockNewIssueTitle('[Bug] ');
@@ -159,12 +210,25 @@ describe('Adapter: PasteSessionCoordinator', () => {
     coordinator.disposeAll();
   });
 
-  it('rejects a title paste transformed differently from the expected insertion', async () => {
-    const editor = Object.assign(createMockEditor(), { tagName: 'INPUT', type: 'text', name: 'issue[title]' }) as unknown as HTMLInputElement;
+  it.each([
+    {
+      label: 'legacy issue',
+      pathname: '/org/repo/issues/42',
+      attributes: { tagName: 'INPUT', type: 'text', name: 'issue[title]' },
+    },
+    {
+      label: 'modern PR',
+      pathname: '/necoz-oss/safe-paste/pull/49',
+      attributes: createMockPullRequestTitle(),
+    },
+  ])('rejects a $label title paste transformed differently from the expected insertion', async ({ pathname, attributes }) => {
+    vi.stubGlobal('window', { location: { pathname } });
+    const editor = Object.assign(createMockEditor(), attributes) as unknown as HTMLInputElement;
     const onFindings = vi.fn();
     const detectFn = vi.fn();
     const coordinator = new PasteSessionCoordinator({ onFindings, detectFn });
     coordinator.handlePasteEvent(createMockPasteEvent(editor, 'secret\ntext').event);
+    expect(coordinator.getPendingCount()).toBe(1);
     editor.value = 'secret text';
     await waitForDeferredTask();
     expect(detectFn).not.toHaveBeenCalled();

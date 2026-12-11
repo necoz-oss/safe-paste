@@ -8,6 +8,7 @@ import {
   SUPPORTED_GITHUB_TITLE_SELECTORS,
   MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS,
 } from '../../src/adapter/editor';
+import { createMockPullRequestTitle, pullRequestTitleSelector } from './helpers/pull-request-title';
 
 describe('Adapter: Editor Recognition & Event Helpers', () => {
   const supportedPaths = ['/org/repo/issues/new', '/org/repo/issues/42', '/org/repo/pull/42', '/org/repo/pull/42/files'];
@@ -109,6 +110,39 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
         expect(isSupportedGitHubEditor(input, newIssuePath), matched).toBe(false);
       }
       expect(isSupportedGitHubEditor({ ...newIssueTitle, type: 'search' }, newIssuePath)).toBe(false);
+    });
+
+    it('recognizes the React PR title only on numbered PR detail routes', () => {
+      const prPath = '/necoz-oss/safe-paste/pull/49';
+      for (const id of ['_r_l_', '_r_2h_']) {
+        const title = createMockPullRequestTitle(id);
+        expect(isSupportedGitHubEditor(title, prPath), id).toBe(true);
+        for (const path of [
+          ...unsupportedPaths,
+          newIssuePath,
+          '/necoz-oss/safe-paste/pull',
+          '/necoz-oss/safe-paste/pull/edit',
+          `${prPath}/files`,
+          '/necoz-oss/safe-paste/compare/main...feature',
+        ]) {
+          expect(isSupportedGitHubEditor(title, path), path).toBe(false);
+        }
+      }
+    });
+
+    it('rejects unrelated inputs on the same PR page', () => {
+      const prPath = '/necoz-oss/safe-paste/pull/49';
+      const unrelatedControls = {
+        reviewer: pullRequestTitleSelector.replace('header[data-component="SplitPageLayout.Header"]', 'aside'),
+        assignee: pullRequestTitleSelector.replace('form[data-component="Stack"]', 'div[data-component="Stack"]'),
+        label: pullRequestTitleSelector.replace('span[data-component="TextInput"]', 'div[data-component="TextInput"]'),
+        search: pullRequestTitleSelector.replace(':not([name], [aria-label])', '[aria-label="Search"]'),
+      };
+
+      for (const [control, matched] of Object.entries(unrelatedControls)) {
+        const input = { ...createMockPullRequestTitle(), matches: (selector: string) => selector === matched };
+        expect(isSupportedGitHubEditor(input, prPath), control).toBe(false);
+      }
     });
 
     it('rejects unrelated textareas and non-textarea targets on supported pages', () => {
