@@ -19,10 +19,7 @@ const NEW_ISSUE_TITLE_CONTAINER_SELECTOR = 'div[class*="CreateIssueFormTitle"][c
 const NEW_ISSUE_PATH = /^\/[^/]+\/[^/]+\/issues\/new\/?$/;
 const PULL_REQUEST_DETAIL_PATH = /^\/[^/]+\/[^/]+\/pull\/[0-9]+\/?$/;
 const PULL_REQUEST_TITLE_SELECTOR = [
-  'header[data-component="SplitPageLayout.Header"]',
-  'div',
-  'div',
-  'form[data-component="Stack"]',
+  'header[data-component="SplitPageLayout.Header"] form[data-component="Stack"]',
   'div[data-component="StackItem"]',
   'div[data-component="FormControl"]',
   'span[data-component="TextInput"]',

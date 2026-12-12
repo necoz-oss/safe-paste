@@ -1,3 +1,4 @@
+import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 import {
   isSupportedGitHubEditor,
@@ -8,7 +9,18 @@ import {
   SUPPORTED_GITHUB_TITLE_SELECTORS,
   MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS,
 } from '../../src/adapter/editor';
-import { createMockPullRequestTitle, pullRequestTitleSelector } from './helpers/pull-request-title';
+
+function pullRequestTitleForm(inputs: string): string {
+  return `
+    <form data-component="Stack">
+      <div data-component="StackItem">
+        <div data-component="FormControl">
+          <span data-component="TextInput">${inputs}</span>
+        </div>
+      </div>
+    </form>
+  `;
+}
 
 describe('Adapter: Editor Recognition & Event Helpers', () => {
   const supportedPaths = ['/org/repo/issues/new', '/org/repo/issues/42', '/org/repo/pull/42', '/org/repo/pull/42/files'];
@@ -112,37 +124,66 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       expect(isSupportedGitHubEditor({ ...newIssueTitle, type: 'search' }, newIssuePath)).toBe(false);
     });
 
-    it('recognizes the React PR title only on numbered PR detail routes', () => {
-      const prPath = '/necoz-oss/safe-paste/pull/49';
-      for (const id of ['_r_l_', '_r_2h_']) {
-        const title = createMockPullRequestTitle(id);
-        expect(isSupportedGitHubEditor(title, prPath), id).toBe(true);
+    const prPath = '/necoz-oss/safe-paste/pull/49';
+
+    it.each([
+      [0, '_r_l_'],
+      [1, '_r_2h_'],
+      [2, '_r_l_'],
+      [3, '_r_l_'],
+      [3, '_r_2h_'],
+      [4, '_r_2h_'],
+    ])(
+      'recognizes the React PR title with %i wrapper DIVs and ID %s only on numbered PR detail routes',
+      (wrapperCount, id) => {
+        const { document } = parseHTML(`
+          <header data-component="SplitPageLayout.Header">
+            ${'<div>'.repeat(wrapperCount)}
+              ${pullRequestTitleForm(`<input id="${id}" type="text" data-component="input">`)}
+            ${'</div>'.repeat(wrapperCount)}
+          </header>
+        `);
+        const title = document.getElementById(id);
+        expect(isSupportedGitHubEditor(title, prPath)).toBe(true);
+        expect(isSupportedGitHubEditor(title, `${prPath}/`)).toBe(true);
         for (const path of [
           ...unsupportedPaths,
           newIssuePath,
+          '/necoz-oss/safe-paste/issues/49',
           '/necoz-oss/safe-paste/pull',
           '/necoz-oss/safe-paste/pull/edit',
           `${prPath}/files`,
-          '/necoz-oss/safe-paste/compare/main...feature',
         ]) {
           expect(isSupportedGitHubEditor(title, path), path).toBe(false);
         }
-      }
-    });
+      },
+    );
 
     it('rejects unrelated inputs on the same PR page', () => {
-      const prPath = '/necoz-oss/safe-paste/pull/49';
-      const unrelatedControls = {
-        reviewer: pullRequestTitleSelector.replace('header[data-component="SplitPageLayout.Header"]', 'aside'),
-        assignee: pullRequestTitleSelector.replace('form[data-component="Stack"]', 'div[data-component="Stack"]'),
-        label: pullRequestTitleSelector.replace('span[data-component="TextInput"]', 'div[data-component="TextInput"]'),
-        search: pullRequestTitleSelector.replace(':not([name], [aria-label])', '[aria-label="Search"]'),
-      };
+      const { document } = parseHTML(`
+        <header data-component="SplitPageLayout.Header">
+          ${pullRequestTitleForm(`
+            <input id="pr-title" type="text" data-component="input">
+            <input id="search" type="text" data-component="input" aria-label="Search">
+            <input id="filter" type="text" data-component="input" name="filter">
+            <input id="plain-input" type="text">
+            <div><input id="nested-input" type="text" data-component="input"></div>
+          `)}
+          ${pullRequestTitleForm('<input id="assignee" type="text" data-component="input">')
+            .replaceAll('form', 'div')}
+          ${pullRequestTitleForm('<input id="label" type="text" data-component="input">')
+            .replaceAll('span', 'div')}
+          <input id="header-input" type="text" data-component="input">
+        </header>
+        <aside>
+          ${pullRequestTitleForm('<input id="reviewer" type="text" data-component="input">')}
+        </aside>
+      `);
 
-      for (const [control, matched] of Object.entries(unrelatedControls)) {
-        const input = { ...createMockPullRequestTitle(), matches: (selector: string) => selector === matched };
-        expect(isSupportedGitHubEditor(input, prPath), control).toBe(false);
-      }
+      const matched = Array.from(document.querySelectorAll('input'))
+        .filter((input) => isSupportedGitHubEditor(input, prPath))
+        .map((input) => input.id);
+      expect(matched).toEqual(['pr-title']);
     });
 
     it('rejects unrelated textareas and non-textarea targets on supported pages', () => {
