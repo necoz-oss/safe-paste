@@ -21,6 +21,13 @@ const PULL_REQUEST_DETAIL_PATH = /^\/[^/]+\/[^/]+\/pull\/[0-9]+\/?$/;
 const ISSUE_OR_PULL_REQUEST_PATH = /^\/[^/]+\/[^/]+\/(?:issues|pull)(?:\/|\?|#|$)/i;
 const NEW_DISCUSSION_PATH = /^\/[^/]+\/[^/]+\/discussions\/new\/?$/;
 const DISCUSSION_THREAD_PATH = /^\/[^/]+\/[^/]+\/discussions\/[0-9]+\/?$/;
+const ORGANIZATION_DISCUSSION_THREAD_PATH = /^\/orgs\/[^/]+\/discussions\/[0-9]+\/?$/;
+const DISCUSSION_COMMENT_FIELD = 'textarea.js-comment-field';
+const DISCUSSION_EDIT_CONTAINER = '.js-edit-comment-form-container[data-textarea-id]';
+const ORGANIZATION_DISCUSSION_TITLE =
+  'form.js-issue-update.js-new-comment-form input[type="text"]#discussion_title[name="discussion[title]"]';
+const ORGANIZATION_DISCUSSION_COMMENT =
+  `form#new_comment_form.js-new-comment-form .js-previewable-comment-form ${DISCUSSION_COMMENT_FIELD}#new_comment_field[name="comment[body]"]`;
 const RELEASE_EDITOR_PATH = /^\/[^/]+\/[^/]+\/releases\/(?:new|edit\/[^/?#]+)\/?$/;
 const PULL_REQUEST_TITLE_SELECTOR = [
   'header[data-component="SplitPageLayout.Header"] form[data-component="Stack"]',
@@ -39,31 +46,44 @@ export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
   '.js-comment-form',
 ] as const;
 
-type GitHubPage = 'issue-or-pull-request' | 'new-discussion' | 'discussion-thread' | 'release-editor';
+type GitHubPage =
+  | 'issue-or-pull-request'
+  | 'new-discussion'
+  | 'discussion-thread'
+  | 'organization-discussion-thread'
+  | 'release-editor';
 
 export function getSupportedGitHubPage(
   pathname = globalThis.window?.location?.pathname ?? ''
 ): GitHubPage | null {
+  // Classify organization paths before matching the repository route shapes.
+  if (/^\/orgs\//i.test(pathname)) {
+    return ORGANIZATION_DISCUSSION_THREAD_PATH.test(pathname) ? 'organization-discussion-thread' : null;
+  }
   if (ISSUE_OR_PULL_REQUEST_PATH.test(pathname)) return 'issue-or-pull-request';
-  // Organization Discussions share the first two segments with repository routes.
-  if (pathname.startsWith('/orgs/')) return null;
   if (NEW_DISCUSSION_PATH.test(pathname)) return 'new-discussion';
   if (DISCUSSION_THREAD_PATH.test(pathname)) return 'discussion-thread';
   if (RELEASE_EDITOR_PATH.test(pathname)) return 'release-editor';
   return null;
 }
 
+function matchesDiscussionEditId(el: Partial<HTMLElement>, containerSelector = DISCUSSION_EDIT_CONTAINER): boolean {
+  // The inline edit template receives its textarea ID from the edit container.
+  const editContainer = el.closest?.(containerSelector);
+  return Boolean(el.id && el.id === editContainer?.getAttribute('data-textarea-id'));
+}
+
 function isDiscussionThreadEditor(el: Partial<HTMLElement>): boolean {
   if (el.tagName !== 'TEXTAREA') return false;
-  if (el.matches?.(
-    'form:is(.js-new-comment-form, .js-discussion-comment-form) textarea.js-comment-field'
-  )) {
-    return true;
-  }
+  return el.matches?.(`form:is(.js-new-comment-form, .js-discussion-comment-form) ${DISCUSSION_COMMENT_FIELD}`) === true ||
+    matchesDiscussionEditId(el);
+}
 
-  // The inline edit template receives its textarea ID from the edit container.
-  const editContainer = el.closest?.('.js-edit-comment-form-container[data-textarea-id]');
-  return Boolean(el.id && el.id === editContainer?.getAttribute('data-textarea-id'));
+function isOrganizationDiscussionEditor(el: Partial<HTMLElement>): boolean {
+  if (el.matches?.(`${ORGANIZATION_DISCUSSION_TITLE}, ${ORGANIZATION_DISCUSSION_COMMENT}`)) return true;
+
+  return el.matches?.(`${DISCUSSION_COMMENT_FIELD}[name="discussion[body]"]`) === true &&
+    matchesDiscussionEditId(el, `form.js-comment-update ${DISCUSSION_EDIT_CONTAINER}`);
 }
 
 function isIssueOrPullRequestEditor(el: Partial<HTMLInputElement>, pathname: string): boolean {
@@ -136,6 +156,8 @@ export function isSupportedGitHubEditor(
       ) === true;
     case 'discussion-thread':
       return isDiscussionThreadEditor(el);
+    case 'organization-discussion-thread':
+      return isOrganizationDiscussionEditor(el);
     case 'release-editor':
       return el.matches?.('form.js-release-form textarea#release_body') === true;
     default:

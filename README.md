@@ -10,7 +10,7 @@ A Necoz community project: **Small. Simple. Useful.**
 
 ## Supported scope & limitations
 
-All routes below are on `https://github.com/:owner/:repo`.
+Repository routes are relative to `https://github.com/:owner/:repo`. The Organization Discussion row shows the full path on `https://github.com`.
 
 | Route | Recognized editors | Browser verification |
 | --- | --- | --- |
@@ -18,9 +18,10 @@ All routes below are on `https://github.com/:owner/:repo`.
 | `/issues/*`, `/pull/*` | Title inputs with known IDs or names, the React New Issue title, and the React title edit form on `/pull/:number` | Automated title tests and Chrome fixtures. Live paste and React state synchronization still need manual verification. |
 | `/discussions/new` | Standard title input and Markdown body textarea | Chrome fixtures using hooks from GitHub’s Discussions bundle. Signed-in verification pending. |
 | `/discussions/:number` | Classic comment and reply textareas and the textarea referenced by GitHub’s inline edit container for a discussion body or comment | Chrome fixtures using hooks from GitHub’s bundles. Signed-in verification pending. |
+| `/orgs/:org/discussions/:number` | Existing discussion title and body edits and the top-level comment textarea | Editor markup was inspected in a signed-in GitHub session. Live warning and Redact retesting is pending. |
 | `/releases/new`, `/releases/edit/:tag` | Markdown description textarea in the Release form | Chrome fixtures using hooks from GitHub’s Repositories bundle. Signed-in verification pending. |
 
-- **Excluded surfaces** include Discussion lists, category selection, custom category form fields, poll controls, organization Discussions, inline Discussion title edits, Release listings and published Release pages, Release titles and tag controls, new pull requests on `/compare/*`, commit comments, settings, and non-GitHub sites.
+- **Excluded surfaces** include Discussion lists, category selection, custom category form fields, poll controls, Organization Discussion creation and replies, repository Discussion title edits, Release listings and published Release pages, Release titles and tag controls, new pull requests on `/compare/*`, commit comments, settings, and non-GitHub sites.
 - **Editor limits** for Discussions and Releases include a single URL segment for Release edit tags (including percent-encoded slashes) and native text inputs or textareas with the allowlisted hooks. Rich-text and `contenteditable` variants are outside this scope. Live GitHub can serve different editor variants, so signed-in verification still needs to check paste, Preview/Write, and form state after Redact.
 - **Supported tokens:** GitHub Classic PATs (`ghp_...`), GitHub Fine-grained PATs (`github_pat_...`), OpenAI API Keys (`sk-...`, `sk-proj-...`, `sk-svcacct-...`, `sk-admin-...`), AWS Access Key IDs (`AKIA...`), signed JWT-like tokens, and database URLs with explicit `user:password@host` credentials. See the [detection formats and limitations](docs/proposals/0008-jwt-and-database-url-detection.md).
 - **Potential secrets:** Any matching value may be an example or false positive; JWTs and database URLs may also be public or expired. SafePaste cannot verify whether credentials are sensitive or active, and unsupported formats may be missed. AWS secret access keys and temporary `ASIA` IDs are not detected.
