@@ -6,6 +6,28 @@ export const SUPPORTED_GITHUB_EDITOR_SELECTORS = [
   'textarea.js-comment-field',
 ] as const;
 
+export const SUPPORTED_GITHUB_TITLE_SELECTORS = [
+  'input[name="issue[title]"]',
+  'input[name="pull_request[title]"]',
+  'input#issue_title',
+  'input#pull_request_title',
+] as const;
+
+const NEW_ISSUE_TITLE_SELECTOR = 'input[type="text"][aria-label="Add a title"][data-component="input"]';
+// Match the CSS module and local class names across build-specific hash changes.
+const NEW_ISSUE_TITLE_CONTAINER_SELECTOR = 'div[class*="CreateIssueFormTitle"][class*="TitleInputContainer"]';
+const NEW_ISSUE_PATH = /^\/[^/]+\/[^/]+\/issues\/new\/?$/;
+const PULL_REQUEST_DETAIL_PATH = /^\/[^/]+\/[^/]+\/pull\/[0-9]+\/?$/;
+const PULL_REQUEST_TITLE_SELECTOR = [
+  'header[data-component="SplitPageLayout.Header"] form[data-component="Stack"]',
+  'div[data-component="StackItem"]',
+  'div[data-component="FormControl"]',
+  'span[data-component="TextInput"]',
+  'input[type="text"][data-component="input"]:not([name], [aria-label])',
+].join(' > ');
+
+export type GitHubEditor = HTMLTextAreaElement | HTMLInputElement;
+
 export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
   '[class*="CommentBox"]',
   '[data-component="CommentBox"]',
@@ -26,21 +48,38 @@ export function isGitHubIssuePage(pathname?: string): boolean {
 }
 
 /**
- * Validates if a target element is a supported GitHub textarea editor
+ * Validates if a target element is a supported GitHub editor
  * restricted to issue and pull request pages.
  */
 export function isSupportedGitHubEditor(
   target: unknown,
-  pathname?: string
-): target is HTMLTextAreaElement {
+  pathname = globalThis.window?.location?.pathname ?? ''
+): target is GitHubEditor {
   if (!target || typeof target !== 'object') {
     return false;
   }
 
-  const el = target as Partial<HTMLTextAreaElement>;
-  if (el.tagName !== 'TEXTAREA' || !isGitHubIssuePage(pathname)) {
+  const el = target as Partial<HTMLInputElement>;
+  if (!isGitHubIssuePage(pathname)) {
     return false;
   }
+
+  if (el.tagName === 'INPUT') {
+    if (el.type !== 'text') return false;
+    if (typeof el.matches === 'function') {
+      return (
+        SUPPORTED_GITHUB_TITLE_SELECTORS.some((selector) => el.matches!(selector)) ||
+        (NEW_ISSUE_PATH.test(pathname) &&
+          el.matches(NEW_ISSUE_TITLE_SELECTOR) &&
+          Boolean(el.closest?.(NEW_ISSUE_TITLE_CONTAINER_SELECTOR))) ||
+        (PULL_REQUEST_DETAIL_PATH.test(pathname) && el.matches(PULL_REQUEST_TITLE_SELECTOR))
+      );
+    }
+    return el.id === 'issue_title' || el.id === 'pull_request_title' ||
+      el.name === 'issue[title]' || el.name === 'pull_request[title]';
+  }
+
+  if (el.tagName !== 'TEXTAREA') return false;
 
   // 1. Check classic GitHub issue/comment textarea selectors
   if (typeof el.matches === 'function') {

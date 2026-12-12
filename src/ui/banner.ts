@@ -1,10 +1,11 @@
+import type { GitHubEditor } from '../adapter/editor';
 import type { ReplacementResult } from '../adapter/replacement';
 import { getCategoryLabel, getMaskedPreview } from './preview';
 import { BANNER_CSS } from './theme';
 import type { WarningBannerHandle, WarningBannerOptions } from './types';
 
 // Tracks the current active banner for each editor to prevent duplicates
-const activeBanners = new WeakMap<HTMLTextAreaElement, WarningBannerHandle>();
+const activeBanners = new WeakMap<GitHubEditor, WarningBannerHandle>();
 
 function isHorizontalOrTextareaWrapper(element: HTMLElement): boolean {
   const tag = element.tagName?.toUpperCase();
@@ -38,7 +39,7 @@ function isHorizontalOrTextareaWrapper(element: HTMLElement): boolean {
 }
 
 function resolveMountLocation(
-  editor: HTMLTextAreaElement,
+  editor: GitHubEditor,
   explicitContainer?: HTMLElement
 ): { mountTarget: HTMLElement | null; referenceNode: Node | null } {
   if (explicitContainer) {
@@ -305,7 +306,7 @@ export function mountWarningBanner(options: WarningBannerOptions): WarningBanner
  * Dismisses and unmounts any currently active warning banner associated with the given editor.
  * Returns true if an active banner was dismissed, false otherwise.
  */
-export function dismissWarningBanner(editor: HTMLTextAreaElement): boolean {
+export function dismissWarningBanner(editor: GitHubEditor): boolean {
   const existingHandle = activeBanners.get(editor);
   if (existingHandle && existingHandle.isMounted()) {
     existingHandle.dismiss();
@@ -317,7 +318,7 @@ export function dismissWarningBanner(editor: HTMLTextAreaElement): boolean {
 /**
  * Returns whether a warning banner is currently mounted for the given editor.
  */
-export function hasActiveWarningBanner(editor: HTMLTextAreaElement): boolean {
+export function hasActiveWarningBanner(editor: GitHubEditor): boolean {
   const handle = activeBanners.get(editor);
   return handle !== undefined && handle.isMounted();
 }

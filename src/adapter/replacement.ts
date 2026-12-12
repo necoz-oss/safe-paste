@@ -50,8 +50,16 @@ export function applyRedactionToEditor(
   const suffix = currentVal.slice(end);
   const newValue = prefix + redactedPastedText + suffix;
 
-  // Update editor value
-  editor.value = newValue;
+  // Bypass React's instance-level value tracker for title inputs. Preserve the
+  // existing textarea write path, which has separate browser validation.
+  const view = editor.ownerDocument?.defaultView;
+  const prototype = editor.tagName === 'INPUT' ? view?.HTMLInputElement.prototype : undefined;
+  const nativeSetter = prototype && Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+  if (nativeSetter) {
+    nativeSetter.call(editor, newValue);
+  } else {
+    editor.value = newValue;
+  }
 
   // Reposition selection to end of the newly inserted redacted text
   const newSelectionPos = start + redactedPastedText.length;

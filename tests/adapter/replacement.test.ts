@@ -36,6 +36,62 @@ const mockFinding: Finding = {
 };
 
 describe('Adapter: applyRedactionToEditor', () => {
+  it('uses the native input setter before dispatching input for React-controlled titles', () => {
+    class NativeInput {
+      private current = 'secret';
+      get value() { return this.current; }
+      set value(value: string) { this.current = value; }
+    }
+    const editor = new NativeInput() as NativeInput & Record<string, unknown>;
+    let trackedValue = editor.value;
+    Object.defineProperty(editor, 'value', {
+      get: () => Object.getOwnPropertyDescriptor(NativeInput.prototype, 'value')!.get!.call(editor),
+      set: (value: string) => { trackedValue = value; },
+    });
+    Object.assign(editor, {
+      tagName: 'INPUT', isConnected: true, ownerDocument: { defaultView: { HTMLInputElement: NativeInput } },
+      setSelectionRange: () => {},
+      dispatchEvent: (event: Event) => {
+        expect(event.type).toBe('input');
+        expect(event.bubbles).toBe(true);
+        expect(trackedValue).toBe('secret');
+        expect(editor.value).toBe('[REDACTED]');
+        return true;
+      },
+    });
+    const session = createPasteSession({
+      editor: editor as unknown as HTMLInputElement,
+      targetRange: { start: 0, end: 6 }, snapshotValue: 'secret', findings: [mockFinding],
+    });
+    expect(applyRedactionToEditor(session, '[REDACTED]').success).toBe(true);
+  });
+
+  it.each(['stale', 'expired'] as const)('does not write or dispatch for a %s title session', (reason) => {
+    const { textarea, dispatchedEvents } = createMockTextarea('prefix secret suffix');
+    const input = textarea as unknown as HTMLInputElement;
+    const session = createPasteSession({
+      editor: input, targetRange: { start: 7, end: 13 }, snapshotValue: input.value,
+      findings: [mockFinding], createdAt: 100, ttlMs: 100,
+    });
+    if (reason === 'stale') input.value += '!';
+    const before = input.value;
+    const result = applyRedactionToEditor(session, '[REDACTED]', reason === 'expired' ? 200 : 101);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.reason).toBe(reason);
+    expect(input.value).toBe(before);
+    expect(dispatchedEvents).toEqual([]);
+  });
+
+  it('preserves the existing textarea assignment path', () => {
+    const { textarea } = createMockTextarea('secret');
+    let assigned = '';
+    Object.defineProperty(textarea, 'value', { get: () => 'secret', set: (value: string) => { assigned = value; } });
+    Object.assign(textarea, { ownerDocument: { defaultView: { HTMLTextAreaElement: class {} } } });
+    const session = createPasteSession({ editor: textarea, targetRange: { start: 0, end: 6 }, snapshotValue: 'secret', findings: [mockFinding] });
+    expect(applyRedactionToEditor(session, '[REDACTED]').success).toBe(true);
+    expect(assigned).toBe('[REDACTED]');
+  });
+
   it('replaces target range in textarea and dispatches input event', () => {
     const initialText = 'Prefix: GITHUB_TOKEN=ghp_secretTokenHere; Suffix.';
     const pasted = 'GITHUB_TOKEN=ghp_secretTokenHere;';
