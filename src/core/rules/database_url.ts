@@ -8,16 +8,20 @@ function urlLength(text: string, start: number, candidate: string): number {
   const opening = text[start - 1];
   const closing = opening === undefined ? undefined : pairs[opening];
   const quoted = opening === '"' || opening === "'" || opening === '`';
-  if ((quoted && text[start + candidate.length] === opening) ||
-      (opening === '<' && text[start + candidate.length] === '>')) return candidate.length;
+  if (
+    (quoted && text[start + candidate.length] === opening) ||
+    (opening === '<' && text[start + candidate.length] === '>')
+  )
+    return candidate.length;
   if (closing) {
     let last = candidate.length;
-    while (last > 0 && '.,;:!?'.includes(candidate[last - 1]!)) last--;
+    while (last > 0 && '.,;:!?'.includes(candidate.charAt(last - 1))) last--;
     if (candidate[last - 1] === closing) {
       let depth = 0;
       for (let i = 0; i < last - 1; i++) {
         if (candidate[i] === opening) depth++;
-        else if (candidate[i] === closing && --depth < 0) return candidate.length;
+        else if (candidate[i] === closing && --depth < 0)
+          return candidate.length;
       }
       if (depth === 0) return last - 1;
     }
@@ -25,7 +29,11 @@ function urlLength(text: string, start: number, candidate: string): number {
   }
   // A single final period without a query or fragment is treated as prose.
   // Other terminal punctuation is ambiguous and remains in the range.
-  if (candidate.endsWith('.') && !candidate.endsWith('..') && !/[?#]/.test(candidate)) {
+  if (
+    candidate.endsWith('.') &&
+    !candidate.endsWith('..') &&
+    !/[?#]/.test(candidate)
+  ) {
     return candidate.length - 1;
   }
   return candidate.length;
@@ -39,20 +47,32 @@ export const databaseUrlRule: DetectorRule = {
   *detect(text: string): Iterable<TextRange> {
     // Consume the entire URL-shaped run, including path and query. Do not match
     // only a prefix of an overlong URL, which could leave credentials behind.
-    const urls = /(?<![A-Za-z0-9_+.-])(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?):\/\/[^\s"'`<>]+/gi;
+    const urls =
+      /(?<![A-Za-z0-9_+.-])(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?):\/\/[^\s"'`<>]+/gi;
     let match: RegExpExecArray | null;
-    while ((match = urls.exec(text)) !== null) {
+
+    while (true) {
+      match = urls.exec(text);
+      if (match === null) break;
+
       const candidate = match[0];
       if (candidate.length > 4096) continue;
       const url = candidate.slice(0, urlLength(text, match.index, candidate));
-      const authority = url.slice(url.indexOf('://') + 3).split(/[/?#]/, 1)[0] ?? '';
+      const authority =
+        url.slice(url.indexOf('://') + 3).split(/[/?#]/, 1)[0] ?? '';
       const at = authority.indexOf('@');
       if (at <= 0 || at !== authority.lastIndexOf('@')) continue;
       const credentials = authority.slice(0, at);
       const colon = credentials.indexOf(':');
       const host = authority.slice(at + 1);
-      if (colon <= 0 || colon === credentials.length - 1 || !host ||
-          /%(?![0-9a-f]{2})/i.test(authority) || !/[A-Za-z0-9]/.test(host)) continue;
+      if (
+        colon <= 0 ||
+        colon === credentials.length - 1 ||
+        !host ||
+        /%(?![0-9a-f]{2})/i.test(authority) ||
+        !/[A-Za-z0-9]/.test(host)
+      )
+        continue;
       yield { start: match.index, end: match.index + url.length };
     }
   },

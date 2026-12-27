@@ -1,18 +1,18 @@
 import type { DetectorRule } from '../types';
 import { awsAccessKeyIdRule } from './aws';
 import { databaseUrlRule } from './database_url';
-import { jwtRule } from './jwt';
 import {
   defaultMvpRules,
   githubPatClassicRule,
   githubPatFineGrainedRule,
 } from './github_pat';
+import { jwtRule } from './jwt';
 import { openaiApiKeyRule } from './openai';
 
 export * from './aws';
 export * from './database_url';
-export * from './jwt';
 export * from './github_pat';
+export * from './jwt';
 export * from './openai';
 
 /**
@@ -26,4 +26,9 @@ export const defaultRules: readonly DetectorRule[] = [
   databaseUrlRule,
 ];
 
-export { githubPatClassicRule, githubPatFineGrainedRule, openaiApiKeyRule, awsAccessKeyIdRule };
+export {
+  awsAccessKeyIdRule,
+  githubPatClassicRule,
+  githubPatFineGrainedRule,
+  openaiApiKeyRule,
+};

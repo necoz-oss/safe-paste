@@ -505,7 +505,7 @@ describe('Core Detect Module', () => {
             'GITHUB_TOKEN=[REDACTED_GITHUB_PAT]',
             'OPENAI_API_KEY=[REDACTED_OPENAI_KEY]',
             'AWS_ACCESS_KEY_ID=[REDACTED_AWS_KEY]',
-          ].join('\n')
+          ].join('\n'),
         );
       }
     });

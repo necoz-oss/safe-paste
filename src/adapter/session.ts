@@ -64,7 +64,10 @@ export function getSessionPastedText(session: PasteSession): string {
   if (session.status !== 'active') {
     return '';
   }
-  return session.snapshotValue.slice(session.targetRange.start, session.targetRange.end);
+  return session.snapshotValue.slice(
+    session.targetRange.start,
+    session.targetRange.end,
+  );
 }
 
 /**

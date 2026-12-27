@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initPasteAdapter, PasteSessionCoordinator } from '../../src/adapter/coordinator';
 import { initSafePaste } from '../../src/adapter/content-script';
+import {
+  initPasteAdapter,
+  PasteSessionCoordinator,
+} from '../../src/adapter/coordinator';
 import type { PasteSessionInfo } from '../../src/adapter/session';
 import type { DetectionResult } from '../../src/core/types';
 import { hasActiveWarningBanner } from '../../src/ui';
@@ -432,8 +435,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
     await waitForDeferredTask();
 
-    const s1 = coordinator.getActiveSession(editor1)!;
-    const s2 = coordinator.getActiveSession(editor2)!;
+    const s1 = coordinator.getActiveSession(editor1);
+    const s2 = coordinator.getActiveSession(editor2);
+
+    if (!s1 || !s2) {
+      throw new Error('Expected both editor sessions to be active');
+    }
+
     expect(s1.status).toBe('active');
     expect(s2.status).toBe('active');
 
@@ -501,9 +509,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor.value = 'secret';
     await waitForDeferredTask();
 
-    const session = coordinator.getActiveSession(editor)!;
-    expect(session.status).toBe('active');
+    const session = coordinator.getActiveSession(editor);
 
+    if (!session) {
+      throw new Error('Expected an active session');
+    }
+
+    expect(session.status).toBe('active');
     // Detach editor from DOM
     (editor as { isConnected: boolean }).isConnected = false;
 
@@ -523,7 +535,12 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor2.value = 'secret';
     await waitForDeferredTask();
 
-    const session2 = coordinator.getActiveSession(editor2)!;
+    const session2 = coordinator.getActiveSession(editor2);
+
+    if (!session2) {
+      throw new Error('Expected an active session for editor2');
+    }
+
     (editor2 as { isConnected: boolean }).isConnected = false;
     coordinator.disposeDetachedSessions();
 
@@ -537,8 +554,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -581,8 +604,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
     // Simulate Turbo SPA navigation on GitHub
     mockRoot.dispatch('turbo:visit', {} as Event);
-    expect(invalidated).toEqual([findingsReceived[0]!.sessionId]);
+    const firstFinding = findingsReceived[0];
 
+    if (!firstFinding) {
+      throw new Error('Expected the first finding');
+    }
+
+    expect(invalidated).toEqual([firstFinding.sessionId]);
     // Paste still works on the new page after SPA navigation
     const editor2 = createMockEditor('');
     const { event: paste2 } = createMockPasteEvent(editor2, 'secret');
@@ -594,11 +622,16 @@ describe('Adapter: PasteSessionCoordinator', () => {
     // Full teardown cleans up active session and removes listeners (idempotent)
     cleanup();
     cleanup();
-    expect(invalidated).toEqual([
-      findingsReceived[0]!.sessionId,
-      findingsReceived[1]!.sessionId,
-    ]);
+    const secondFinding = findingsReceived[1];
 
+    if (!firstFinding || !secondFinding) {
+      throw new Error('Expected two findings');
+    }
+
+    expect(invalidated).toEqual([
+      firstFinding.sessionId,
+      secondFinding.sessionId,
+    ]);
     const editor3 = createMockEditor('');
     const { event: paste3 } = createMockPasteEvent(editor3, 'secret');
     mockRoot.dispatch('paste', paste3);
@@ -611,8 +644,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -633,8 +672,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -712,7 +757,9 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
       const syntheticPat = `ghp_${'a'.repeat(36)}`;
       const { event } = createMockPasteEvent(editor, syntheticPat);
-      mockDocEl.dispatchEvent({ ...event, type: 'paste' } as unknown as { type: string });
+      mockDocEl.dispatchEvent({ ...event, type: 'paste' } as unknown as {
+        type: string;
+      });
       editorElement.value = syntheticPat;
 
       // Run deferred paste verification -> mounts warning banner
@@ -721,7 +768,9 @@ describe('Adapter: PasteSessionCoordinator', () => {
       expect(hasActiveWarningBanner(editor)).toBe(true);
       expect(container.children.length).toBe(2); // textarea + banner
       expect(vi.getTimerCount()).toBe(2); // session TTL + banner auto-dismiss
-      const keydownAdditions = addSpy.mock.calls.filter(([type]) => type === 'keydown');
+      const keydownAdditions = addSpy.mock.calls.filter(
+        ([type]) => type === 'keydown',
+      );
       expect(keydownAdditions.length).toBe(1);
       const registeredKeydownHandler = keydownAdditions[0]?.[1];
 
@@ -731,7 +780,10 @@ describe('Adapter: PasteSessionCoordinator', () => {
       expect(hasActiveWarningBanner(editor)).toBe(false);
       expect(container.children).toEqual([editorElement]);
       expect(vi.getTimerCount()).toBe(0);
-      expect(removeSpy).toHaveBeenCalledWith('keydown', registeredKeydownHandler);
+      expect(removeSpy).toHaveBeenCalledWith(
+        'keydown',
+        registeredKeydownHandler,
+      );
 
       cleanup();
     } finally {
@@ -766,7 +818,11 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor.value = 'secret';
     await waitForDeferredTask();
 
-    const session = coordinator.getActiveSession(editor)!;
+    const session = coordinator.getActiveSession(editor);
+    if (!session) {
+      throw new Error('Expected an active session');
+    }
+
     expect(session.snapshotValue).toBe('secret');
 
     const result = coordinator.executeRedaction(session.id);

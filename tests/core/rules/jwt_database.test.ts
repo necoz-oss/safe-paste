@@ -10,7 +10,8 @@ const header = encode('{"alg":"HS256","typ":"JWT"}');
 const payload = encode('{"sub":"synthetic-user"}');
 const signature = 'A'.repeat(32);
 const jwt = `${header}.${payload}.${signature}`;
-const ranges = (text: string, rule: typeof jwtRule) => Array.from(rule.detect(text));
+const ranges = (text: string, rule: typeof jwtRule) =>
+  Array.from(rule.detect(text));
 
 it('redacts mixed synthetic credentials at exact UTF-16 ranges while preserving surrounding text', () => {
   const examples = [
@@ -26,8 +27,14 @@ it('redacts mixed synthetic credentials at exact UTF-16 ranges while preserving 
   expect(result.status).toBe('findings');
   expect(result.findings).toHaveLength(examples.length);
   for (const [index, [value]] of examples.entries()) {
-    const start = input.indexOf(value!);
-    expect(result.findings[index]!.range).toEqual({ start, end: start + value!.length });
+    if (!value) throw new Error('Expected a mixed credential value');
+    const finding = result.findings[index];
+    if (!finding) throw new Error('Expected a mixed credential finding');
+    const start = input.indexOf(value);
+    expect(finding.range).toEqual({
+      start,
+      end: start + value.length,
+    });
   }
   expect(redact(input, result.findings)).toEqual({
     success: true,
@@ -41,12 +48,20 @@ describe('JWT detection', () => {
     const text = `😺 Bearer ${jwt}.`;
     const result = detect(text);
     expect(result.status).toBe('findings');
-    const finding = result.findings[0]!;
-    expect(finding.range).toEqual({ start: text.indexOf(jwt), end: text.indexOf(jwt) + jwt.length });
+    const finding = result.findings[0];
+    if (!finding) throw new Error('Expected a JWT finding');
+    expect(finding.range).toEqual({
+      start: text.indexOf(jwt),
+      end: text.indexOf(jwt) + jwt.length,
+    });
     expect(finding.category).toBe('jwt');
     expect(finding.mask).toBe('JWT ••••');
     expect(JSON.stringify(result)).not.toContain(jwt);
-    expect(redact(text, result.findings)).toEqual({ success: true, text: '😺 Bearer [REDACTED_JWT].', appliedCount: 1 });
+    expect(redact(text, result.findings)).toEqual({
+      success: true,
+      text: '😺 Bearer [REDACTED_JWT].',
+      appliedCount: 1,
+    });
   });
 
   it('accepts UTF-8 JSON claims', () => {
@@ -69,66 +84,167 @@ describe('JWT detection', () => {
       `${header}.${payload}.${'A'.repeat(17)}B`,
       `${header}.eyJ4Ijoi_wIn0.${signature}`,
     ];
-    for (const value of cases) expect(ranges(value, jwtRule), value).toEqual([]);
+    for (const value of cases)
+      expect(ranges(value, jwtRule), value).toEqual([]);
   });
 
   it('handles many near matches within the input budget', () => {
-    expect(detect(`${header}.${payload}.short `.repeat(400)).status).toBe('clean');
+    expect(detect(`${header}.${payload}.short `.repeat(400)).status).toBe(
+      'clean',
+    );
     expect(detect(`${'.'.repeat(100_000)}x`).status).toBe('clean');
   });
 });
 
 describe('database URL detection', () => {
-  it.each(['postgres', 'postgresql', 'mysql', 'mongodb', 'mongodb+srv', 'redis', 'rediss'])('detects %s credentials and the entire URL', (scheme) => {
+  it.each([
+    'postgres',
+    'postgresql',
+    'mysql',
+    'mongodb',
+    'mongodb+srv',
+    'redis',
+    'rediss',
+  ])('detects %s credentials and the entire URL', (scheme) => {
     const url = `${scheme}://user:p%40ss@db.example:5432/name?key=synthetic`;
     const input = `😺 "${url}"`;
     const result = detect(input);
     expect(result.status).toBe('findings');
     expect(result.findings).toHaveLength(1);
-    expect(result.findings[0]!.range).toEqual({ start: input.indexOf(url), end: input.indexOf(url) + url.length });
-    expect(result.findings[0]!.mask).toBe('db://••••@••••');
+    const finding = result.findings[0];
+    if (!finding) throw new Error('Expected a database URL finding');
+    expect(finding.range).toEqual({
+      start: input.indexOf(url),
+      end: input.indexOf(url) + url.length,
+    });
+    expect(finding.mask).toBe('db://••••@••••');
     expect(JSON.stringify(result)).not.toContain('p%40ss');
-    expect(redact(input, result.findings)).toEqual({ success: true, text: '😺 "[REDACTED_DATABASE_URL]"', appliedCount: 1 });
+    expect(redact(input, result.findings)).toEqual({
+      success: true,
+      text: '😺 "[REDACTED_DATABASE_URL]"',
+      appliedCount: 1,
+    });
   });
 
   it.each([
-    ['Check (postgres://user:pass@host/db), please.', 'postgres://user:pass@host/db', 'Check ([REDACTED_DATABASE_URL]), please.'],
-    ['URL: postgres://user:pass@host/db.', 'postgres://user:pass@host/db', 'URL: [REDACTED_DATABASE_URL].'],
-    ['URL: postgres://user:pass@host/db?x=1,2', 'postgres://user:pass@host/db?x=1,2', 'URL: [REDACTED_DATABASE_URL]'],
-    ['[database](postgres://user:pass@host/db)', 'postgres://user:pass@host/db', '[database]([REDACTED_DATABASE_URL])'],
-    ['[database](postgres://user:pass@host/db?x=(one,two)).', 'postgres://user:pass@host/db?x=(one,two)', '[database]([REDACTED_DATABASE_URL]).'],
-    ['See [postgres://user:pass@[::1]:5432/db], please.', 'postgres://user:pass@[::1]:5432/db', 'See [[REDACTED_DATABASE_URL]], please.'],
-    ['See {postgres://user:pass@host/db}.', 'postgres://user:pass@host/db', 'See {[REDACTED_DATABASE_URL]}.'],
-    ['See "postgres://user:p%40ss@host/db".', 'postgres://user:p%40ss@host/db', 'See "[REDACTED_DATABASE_URL]".'],
-    ['See "postgres://user:pass@host/db."', 'postgres://user:pass@host/db.', 'See "[REDACTED_DATABASE_URL]"'],
-    ['See <postgres://user:pass@host/db.>', 'postgres://user:pass@host/db.', 'See <[REDACTED_DATABASE_URL]>'],
-    ['mongodb://user:pass@db1:27017,db2:27017/test', 'mongodb://user:pass@db1:27017,db2:27017/test', '[REDACTED_DATABASE_URL]'],
-    ['URL: postgres://user:pass@host/db?x=a(b),c!&token=secret.', 'postgres://user:pass@host/db?x=a(b),c!&token=secret.', 'URL: [REDACTED_DATABASE_URL]'],
-    ['URL: postgres://user:pass@host/db?password=secret,', 'postgres://user:pass@host/db?password=secret,', 'URL: [REDACTED_DATABASE_URL]'],
-    ['URL: postgres://user:pass@host/db,', 'postgres://user:pass@host/db,', 'URL: [REDACTED_DATABASE_URL]'],
-    ['(postgres://user:pa)ss@host/db), please.', 'postgres://user:pa)ss@host/db),', '([REDACTED_DATABASE_URL] please.'],
-    ['(postgres://user:pass@host/db(open), please.', 'postgres://user:pass@host/db(open),', '([REDACTED_DATABASE_URL] please.'],
+    [
+      'Check (postgres://user:pass@host/db), please.',
+      'postgres://user:pass@host/db',
+      'Check ([REDACTED_DATABASE_URL]), please.',
+    ],
+    [
+      'URL: postgres://user:pass@host/db.',
+      'postgres://user:pass@host/db',
+      'URL: [REDACTED_DATABASE_URL].',
+    ],
+    [
+      'URL: postgres://user:pass@host/db?x=1,2',
+      'postgres://user:pass@host/db?x=1,2',
+      'URL: [REDACTED_DATABASE_URL]',
+    ],
+    [
+      '[database](postgres://user:pass@host/db)',
+      'postgres://user:pass@host/db',
+      '[database]([REDACTED_DATABASE_URL])',
+    ],
+    [
+      '[database](postgres://user:pass@host/db?x=(one,two)).',
+      'postgres://user:pass@host/db?x=(one,two)',
+      '[database]([REDACTED_DATABASE_URL]).',
+    ],
+    [
+      'See [postgres://user:pass@[::1]:5432/db], please.',
+      'postgres://user:pass@[::1]:5432/db',
+      'See [[REDACTED_DATABASE_URL]], please.',
+    ],
+    [
+      'See {postgres://user:pass@host/db}.',
+      'postgres://user:pass@host/db',
+      'See {[REDACTED_DATABASE_URL]}.',
+    ],
+    [
+      'See "postgres://user:p%40ss@host/db".',
+      'postgres://user:p%40ss@host/db',
+      'See "[REDACTED_DATABASE_URL]".',
+    ],
+    [
+      'See "postgres://user:pass@host/db."',
+      'postgres://user:pass@host/db.',
+      'See "[REDACTED_DATABASE_URL]"',
+    ],
+    [
+      'See <postgres://user:pass@host/db.>',
+      'postgres://user:pass@host/db.',
+      'See <[REDACTED_DATABASE_URL]>',
+    ],
+    [
+      'mongodb://user:pass@db1:27017,db2:27017/test',
+      'mongodb://user:pass@db1:27017,db2:27017/test',
+      '[REDACTED_DATABASE_URL]',
+    ],
+    [
+      'URL: postgres://user:pass@host/db?x=a(b),c!&token=secret.',
+      'postgres://user:pass@host/db?x=a(b),c!&token=secret.',
+      'URL: [REDACTED_DATABASE_URL]',
+    ],
+    [
+      'URL: postgres://user:pass@host/db?password=secret,',
+      'postgres://user:pass@host/db?password=secret,',
+      'URL: [REDACTED_DATABASE_URL]',
+    ],
+    [
+      'URL: postgres://user:pass@host/db,',
+      'postgres://user:pass@host/db,',
+      'URL: [REDACTED_DATABASE_URL]',
+    ],
+    [
+      '(postgres://user:pa)ss@host/db), please.',
+      'postgres://user:pa)ss@host/db),',
+      '([REDACTED_DATABASE_URL] please.',
+    ],
+    [
+      '(postgres://user:pass@host/db(open), please.',
+      'postgres://user:pass@host/db(open),',
+      '([REDACTED_DATABASE_URL] please.',
+    ],
   ])('redacts the exact URL range in %s', (input, url, expected) => {
     const result = detect(input, { rules: [databaseUrlRule] });
     expect(result.status).toBe('findings');
     expect(result.findings).toHaveLength(1);
-    expect(result.findings[0]!.range).toEqual({ start: input.indexOf(url), end: input.indexOf(url) + url.length });
-    expect(redact(input, result.findings)).toEqual({ success: true, text: expected, appliedCount: 1 });
+    const finding = result.findings[0];
+    if (!finding) throw new Error('Expected an exact database URL finding');
+    expect(finding.range).toEqual({
+      start: input.indexOf(url),
+      end: input.indexOf(url) + url.length,
+    });
+    expect(redact(input, result.findings)).toEqual({
+      success: true,
+      text: expected,
+      appliedCount: 1,
+    });
   });
 
   it('supports IPv6, host lists, and multiple URLs', () => {
-    const input = 'redis://user:pass@[::1]:6379 mongodb://user:pass@db1:27017,db2:27017/test';
+    const input =
+      'redis://user:pass@[::1]:6379 mongodb://user:pass@db1:27017,db2:27017/test';
     expect(ranges(input, databaseUrlRule)).toHaveLength(2);
   });
 
   it('rejects missing credentials, unknown schemes, malformed encodings and overlong URLs', () => {
     for (const input of [
-      'postgres://localhost/db', 'postgres://user@localhost/db', 'postgres://:pass@host/db',
-      'postgres://user:@host/db', 'postgres://user:pass@/db', 'https://user:pass@host',
-      'postgres://user:p%zz@host/db', 'postgres://user:p@ss@host/db',
+      'postgres://localhost/db',
+      'postgres://user@localhost/db',
+      'postgres://:pass@host/db',
+      'postgres://user:@host/db',
+      'postgres://user:pass@/db',
+      'https://user:pass@host',
+      'postgres://user:p%zz@host/db',
+      'postgres://user:p@ss@host/db',
       `postgres://user:pass@host/${'x'.repeat(4096)}`,
-      'prefix-postgres://user:pass@host/db', 'prefix_postgres://user:pass@host/db',
-    ]) expect(ranges(input, databaseUrlRule), input).toEqual([]);
+      'prefix-postgres://user:pass@host/db',
+      'prefix_postgres://user:pass@host/db',
+    ])
+      expect(ranges(input, databaseUrlRule), input).toEqual([]);
   });
 
   it('merges overlapping findings without exposing credential fragments', () => {
@@ -136,13 +252,21 @@ describe('database URL detection', () => {
     const url = `postgres://user:${pat}@host/db`;
     const result = detect(url);
     expect(result.findings).toHaveLength(1);
-    expect(result.findings[0]!.range).toEqual({ start: 0, end: url.length });
-    expect(redact(url, result.findings)).toEqual({ success: true, text: '[REDACTED_DATABASE_URL]', appliedCount: 1 });
+    const finding = result.findings[0];
+    if (!finding) throw new Error('Expected a merged database URL finding');
+    expect(finding.range).toEqual({ start: 0, end: url.length });
+    expect(redact(url, result.findings)).toEqual({
+      success: true,
+      text: '[REDACTED_DATABASE_URL]',
+      appliedCount: 1,
+    });
   });
 
   it('honors shared finding and input limits', () => {
     const url = 'postgres://user:pass@host/db';
-    expect(detect(`${url} ${url}`, { maxFindings: 1 }).status).toBe('limit_exceeded');
+    expect(detect(`${url} ${url}`, { maxFindings: 1 }).status).toBe(
+      'limit_exceeded',
+    );
     expect(detect(url, { maxInputLength: 4 }).status).toBe('limit_exceeded');
   });
 });

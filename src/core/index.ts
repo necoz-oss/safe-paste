@@ -4,6 +4,6 @@ export * from './detect';
 export * from './overlap';
 export * from './range';
 export * from './redact';
-export * from './rules/github_pat';
 export * from './rules';
+export * from './rules/github_pat';
 export * from './types';

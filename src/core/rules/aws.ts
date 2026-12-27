@@ -28,7 +28,10 @@ export const awsAccessKeyIdRule: DetectorRule = {
     const regex = new RegExp(AWS_ACCESS_KEY_ID_REGEX.source, 'g');
     let match: RegExpExecArray | null;
 
-    while ((match = regex.exec(text)) !== null) {
+    while (true) {
+      match = regex.exec(text);
+      if (match === null) break;
+
       yield {
         start: match.index,
         end: match.index + match[0].length,

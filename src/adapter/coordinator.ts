@@ -36,20 +36,21 @@ export type SessionTarget =
   | PasteSession
   | PasteSessionInfo;
 
-interface PendingPasteWork {
+type PendingPasteWork = {
   readonly timer: ReturnType<typeof setTimeout>;
-  readonly cancel: () => void;
-}
+  cancel: () => void;
+};
 
 export class PasteSessionCoordinator {
+  private disposed = false;
   private readonly activeSessions = new WeakMap<
     HTMLTextAreaElement,
     PasteSession
   >();
   private readonly sessionsById = new Map<string, PasteSession>();
-  private readonly pendingTimeouts = new WeakMap<
+  private readonly pendingTimeouts = new Map<
     HTMLTextAreaElement,
-    ReturnType<typeof setTimeout>
+    PendingPasteWork
   >();
   private readonly sessionTtlTimeouts = new Map<
     string,
@@ -75,14 +76,13 @@ export class PasteSessionCoordinator {
     this.onSessionInvalidated = options.onSessionInvalidated;
   }
 
-  public getActiveSession(
-    editor: HTMLTextAreaElement,
-  ): PasteSession | undefined {
   public isDisposed(): boolean {
     return this.disposed;
   }
 
-  public getActiveSession(editor: HTMLTextAreaElement): PasteSession | undefined {
+  public getActiveSession(
+    editor: HTMLTextAreaElement,
+  ): PasteSession | undefined {
     return this.activeSessions.get(editor);
   }
 
@@ -130,7 +130,10 @@ export class PasteSessionCoordinator {
    */
   public disposeDetachedSessions(): void {
     for (const session of Array.from(this.sessionsById.values())) {
-      if (typeof session.editor.isConnected === 'boolean' && !session.editor.isConnected) {
+      if (
+        typeof session.editor.isConnected === 'boolean' &&
+        !session.editor.isConnected
+      ) {
         this.disposeSession(session, 'stale');
       }
     }
@@ -225,7 +228,11 @@ export class PasteSessionCoordinator {
       const capturedPrePaste = prePasteValue;
       releasePendingCaptures();
 
-      if (this.disposed || capturedPasted === null || capturedPrePaste === null) {
+      if (
+        this.disposed ||
+        capturedPasted === null ||
+        capturedPrePaste === null
+      ) {
         return;
       }
 
@@ -385,7 +392,7 @@ export class PasteSessionCoordinator {
  */
 export function attachCoordinatorLifecycle(
   coordinator: PasteSessionCoordinator,
-  root: Document | HTMLElement = document
+  root: Document | HTMLElement = document,
 ): () => void {
   let cleanedUp = false;
 
@@ -403,7 +410,8 @@ export function attachCoordinatorLifecycle(
   root.addEventListener('pjax:start', navigationListener);
 
   const win =
-    typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+    typeof window !== 'undefined' &&
+    typeof window.addEventListener === 'function'
       ? window
       : undefined;
   if (win) {

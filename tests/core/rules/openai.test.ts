@@ -26,19 +26,44 @@ describe('OpenAI API Key Detector Rule', () => {
     it('detects early (~56-char) and modern (~164-char) sk-proj- keys', () => {
       const input = `early=${syntheticEarlyProjKey}\nmodern=${syntheticModernProjKey}`;
       const ranges = Array.from(openaiApiKeyRule.detect(input));
-      expect(ranges.length).toBe(2);
-      expect(input.slice(ranges[0]!.start, ranges[0]!.end)).toBe(syntheticEarlyProjKey);
-      expect(input.slice(ranges[1]!.start, ranges[1]!.end)).toBe(syntheticModernProjKey);
+
+      expect(ranges).toHaveLength(2);
+
+      const firstRange = ranges[0];
+      const secondRange = ranges[1];
+
+      if (!firstRange || !secondRange) {
+        throw new Error('Expected two detected ranges');
+      }
+
+      expect(input.slice(firstRange.start, firstRange.end)).toBe(
+        syntheticEarlyProjKey,
+      );
+      expect(input.slice(secondRange.start, secondRange.end)).toBe(
+        syntheticModernProjKey,
+      );
     });
 
     it('detects sk-svcacct- and sk-admin- keys', () => {
       const input = `svc: "${syntheticSvcAcctKey}" admin: "${syntheticAdminKey}"`;
       const ranges = Array.from(openaiApiKeyRule.detect(input));
-      expect(ranges.length).toBe(2);
-      expect(input.slice(ranges[0]!.start, ranges[0]!.end)).toBe(syntheticSvcAcctKey);
-      expect(input.slice(ranges[1]!.start, ranges[1]!.end)).toBe(syntheticAdminKey);
-    });
 
+      expect(ranges).toHaveLength(2);
+
+      const firstRange = ranges[0];
+      const secondRange = ranges[1];
+
+      if (!firstRange || !secondRange) {
+        throw new Error('Expected two detected ranges');
+      }
+
+      expect(input.slice(firstRange.start, firstRange.end)).toBe(
+        syntheticSvcAcctKey,
+      );
+      expect(input.slice(secondRange.start, secondRange.end)).toBe(
+        syntheticAdminKey,
+      );
+    });
     it('detects OpenAI keys in .env lines, JSON payloads, and Authorization headers', () => {
       const envInput = `OPENAI_API_KEY="${syntheticLegacyKey}"`;
       const jsonInput = `{"apiKey": "${syntheticModernProjKey}"}`;
@@ -53,13 +78,16 @@ describe('OpenAI API Key Detector Rule', () => {
       expect(Array.from(openaiApiKeyRule.detect(jsonInput))).toEqual([
         {
           start: jsonInput.indexOf(syntheticModernProjKey),
-          end: jsonInput.indexOf(syntheticModernProjKey) + syntheticModernProjKey.length,
+          end:
+            jsonInput.indexOf(syntheticModernProjKey) +
+            syntheticModernProjKey.length,
         },
       ]);
       expect(Array.from(openaiApiKeyRule.detect(authInput))).toEqual([
         {
           start: authInput.indexOf(syntheticLegacyKey),
-          end: authInput.indexOf(syntheticLegacyKey) + syntheticLegacyKey.length,
+          end:
+            authInput.indexOf(syntheticLegacyKey) + syntheticLegacyKey.length,
         },
       ]);
     });
@@ -67,9 +95,22 @@ describe('OpenAI API Key Detector Rule', () => {
     it('detects keys surrounded by punctuation or trailing period', () => {
       const input = `Check (${syntheticLegacyKey}), or ${syntheticEarlyProjKey}.`;
       const ranges = Array.from(openaiApiKeyRule.detect(input));
-      expect(ranges.length).toBe(2);
-      expect(input.slice(ranges[0]!.start, ranges[0]!.end)).toBe(syntheticLegacyKey);
-      expect(input.slice(ranges[1]!.start, ranges[1]!.end)).toBe(syntheticEarlyProjKey);
+
+      expect(ranges).toHaveLength(2);
+
+      const firstRange = ranges[0];
+      const secondRange = ranges[1];
+
+      if (!firstRange || !secondRange) {
+        throw new Error('Expected two detected ranges');
+      }
+
+      expect(input.slice(firstRange.start, firstRange.end)).toBe(
+        syntheticLegacyKey,
+      );
+      expect(input.slice(secondRange.start, secondRange.end)).toBe(
+        syntheticEarlyProjKey,
+      );
     });
   });
 
@@ -83,12 +124,15 @@ describe('OpenAI API Key Detector Rule', () => {
       expect(Array.from(openaiApiKeyRule.detect(anthropicMock))).toEqual([]);
       expect(Array.from(openaiApiKeyRule.detect(openRouterMock))).toEqual([]);
       expect(Array.from(openaiApiKeyRule.detect(stripeLiveMock))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(stripeUnderscoreMock))).toEqual([]);
+      expect(Array.from(openaiApiKeyRule.detect(stripeUnderscoreMock))).toEqual(
+        [],
+      );
     });
 
     it('rejects kebab-case slugs, branch names, and prefixed UUIDs', () => {
       const slug = 'sk-this-is-a-long-kebab-case-branch-or-article-slug-name';
-      const prefixedUuid = 'sk-12345678-1234-1234-1234-1234567890ab-extra-segment';
+      const prefixedUuid =
+        'sk-12345678-1234-1234-1234-1234567890ab-extra-segment';
       const shortProj = 'sk-proj-example-config-name-for-testing-purposes';
 
       expect(Array.from(openaiApiKeyRule.detect(slug))).toEqual([]);
@@ -109,12 +153,24 @@ describe('OpenAI API Key Detector Rule', () => {
     });
 
     it('rejects keys embedded inside larger identifiers', () => {
-      expect(Array.from(openaiApiKeyRule.detect(`my_${syntheticLegacyKey}`))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(`my-${syntheticLegacyKey}`))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(`${syntheticLegacyKey}_extra`))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(`${syntheticLegacyKey}-extra`))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(`my_${syntheticEarlyProjKey}`))).toEqual([]);
-      expect(Array.from(openaiApiKeyRule.detect(`my-${syntheticEarlyProjKey}`))).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`my_${syntheticLegacyKey}`)),
+      ).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`my-${syntheticLegacyKey}`)),
+      ).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`${syntheticLegacyKey}_extra`)),
+      ).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`${syntheticLegacyKey}-extra`)),
+      ).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`my_${syntheticEarlyProjKey}`)),
+      ).toEqual([]);
+      expect(
+        Array.from(openaiApiKeyRule.detect(`my-${syntheticEarlyProjKey}`)),
+      ).toEqual([]);
     });
   });
 
@@ -138,7 +194,10 @@ describe('OpenAI API Key Detector Rule', () => {
 
       expect(result.status).toBe('findings');
       expect(result.findings.length).toBe(1);
-      const finding = result.findings[0]!;
+      const finding = result.findings[0];
+      if (!finding) {
+        throw new Error('Expected one finding');
+      }
       expect(finding.category).toBe('openai_api_key');
       expect(finding.mask).toBe('sk-••••••••');
       expect(finding.replacementText).toBe('[REDACTED_OPENAI_KEY]');

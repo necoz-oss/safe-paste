@@ -136,7 +136,7 @@ describe('Security & Privacy Boundaries (MVP)', () => {
     const distBundle = path.resolve(__dirname, '../../dist/content-script.js');
     expect(
       fs.existsSync(distBundle),
-      'Built bundle dist/content-script.js is missing. Run "npm run build" before running tests.'
+      'Built bundle dist/content-script.js is missing. Run "npm run build" before running tests.',
     ).toBe(true);
 
     const bundleContent = fs.readFileSync(distBundle, 'utf-8');
