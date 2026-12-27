@@ -1,6 +1,6 @@
 {
   "name": "safe-paste",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite build --watch",
-    "build": "vite build",
+    "build": "vite build && vite build --mode popup",
     "typecheck": "tsc --noEmit && tsc --project src/core/tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -19,6 +19,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "^22.20.5",
+    "linkedom": "^0.18.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

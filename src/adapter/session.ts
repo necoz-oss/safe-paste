@@ -1,3 +1,4 @@
+import type { GitHubEditor } from './editor';
 import type { Finding } from '../core/types';
 
 export type SessionStatus =
@@ -11,7 +12,7 @@ export const DEFAULT_SESSION_TTL_MS = 60_000; // 60 seconds TTL
 
 export interface PasteSession {
   readonly id: string;
-  readonly editor: HTMLTextAreaElement;
+  readonly editor: GitHubEditor;
   readonly createdAt: number;
   readonly ttlMs: number;
   readonly targetRange: { readonly start: number; readonly end: number };
@@ -25,7 +26,7 @@ export interface PasteSession {
  */
 export interface PasteSessionInfo {
   readonly sessionId: string;
-  readonly editor: HTMLTextAreaElement;
+  readonly editor: GitHubEditor;
   readonly findings: readonly Finding[];
 }
 
@@ -37,7 +38,7 @@ export function generateSessionId(): string {
 }
 
 export function createPasteSession(params: {
-  editor: HTMLTextAreaElement;
+  editor: GitHubEditor;
   targetRange: { start: number; end: number };
   snapshotValue: string;
   findings: readonly Finding[];

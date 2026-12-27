@@ -6,10 +6,17 @@ import type { Finding } from '../core/types';
 const CATEGORY_LABELS: Record<string, string> = {
   github_pat_classic: 'GitHub Personal Access Token (Classic)',
   github_pat_fine_grained: 'GitHub Personal Access Token (Fine-grained)',
+  github_oauth_access_token: 'GitHub OAuth Access Token',
+  github_app_user_token: 'GitHub App User Access Token',
+  github_app_installation_token: 'GitHub App Installation Access Token',
+  github_app_refresh_token: 'GitHub App Refresh Token',
   openai_api_key: 'OpenAI API Key',
   aws_access_key_id: 'AWS Access Key ID',
+  cloudflare_api_token: 'Cloudflare API Token',
+  gitlab_access_token: 'GitLab Access Token',
   jwt: 'JSON Web Token',
   database_url: 'Database URL with Credentials',
+  pem_private_key: 'PEM Private Key',
 };
 
 /**
