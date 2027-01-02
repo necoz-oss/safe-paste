@@ -1,5 +1,8 @@
 import { dismissWarningBanner, mountWarningBanner } from '../ui';
-import { attachCoordinatorLifecycle, PasteSessionCoordinator } from './coordinator';
+import {
+  attachCoordinatorLifecycle,
+  PasteSessionCoordinator,
+} from './coordinator';
 
 /**
  * Initializes SafePaste on GitHub pages:
@@ -9,7 +12,9 @@ import { attachCoordinatorLifecycle, PasteSessionCoordinator } from './coordinat
  * 4. Enables one-click safe redaction without modifying GitHub textarea rendering.
  * 5. Automatically dismisses stale warning banners when a session is invalidated (e.g. clean paste, navigation, or teardown).
  */
-export function initSafePaste(root: Document | HTMLElement = document): () => void {
+export function initSafePaste(
+  root: Document | HTMLElement = document,
+): () => void {
   const doc =
     typeof (root as Document).createElement === 'function'
       ? (root as Document)
@@ -20,7 +25,8 @@ export function initSafePaste(root: Document | HTMLElement = document): () => vo
       mountWarningBanner({
         session,
         ...(doc ? { doc } : {}),
-        onRedact: (activeSession) => coordinator.executeRedaction(activeSession),
+        onRedact: (activeSession) =>
+          coordinator.executeRedaction(activeSession),
         onDismiss: (activeSession) => coordinator.dismissSession(activeSession),
       });
     },

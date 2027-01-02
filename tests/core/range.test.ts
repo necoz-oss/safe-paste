@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isLeadingSurrogate, isTrailingSurrogate, validateRange } from '../../src/core/range';
+import {
+  isLeadingSurrogate,
+  isTrailingSurrogate,
+  validateRange,
+} from '../../src/core/range';
 
 describe('Core Range Validation Module', () => {
   it('correctly identifies leading and trailing UTF-16 surrogates', () => {
@@ -88,7 +92,9 @@ describe('Core Range Validation Module', () => {
     expect(result.valid).toBe(false);
     if (!result.valid) {
       expect(result.reason).toBe('surrogate_boundary_split');
-      expect(result.error).toContain('start offset 2 splits a Unicode surrogate pair');
+      expect(result.error).toContain(
+        'start offset 2 splits a Unicode surrogate pair',
+      );
     }
   });
 
@@ -99,7 +105,9 @@ describe('Core Range Validation Module', () => {
     expect(result.valid).toBe(false);
     if (!result.valid) {
       expect(result.reason).toBe('surrogate_boundary_split');
-      expect(result.error).toContain('end offset 4 splits a Unicode surrogate pair');
+      expect(result.error).toContain(
+        'end offset 4 splits a Unicode surrogate pair',
+      );
     }
   });
 

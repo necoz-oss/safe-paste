@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initPasteAdapter, PasteSessionCoordinator } from '../../src/adapter/coordinator';
 import { initSafePaste } from '../../src/adapter/content-script';
+import {
+  initPasteAdapter,
+  PasteSessionCoordinator,
+} from '../../src/adapter/coordinator';
 import type { PasteSessionInfo } from '../../src/adapter/session';
 import type { DetectionResult } from '../../src/core/types';
 import { dismissWarningBanner, hasActiveWarningBanner } from '../../src/ui';
@@ -44,6 +47,9 @@ function createMockNewIssueTitle(initialValue: string): HTMLInputElement {
 function createMockPasteEvent(
   target: unknown,
   pastedText: string,
+  isTrusted = true,
+): { event: ClipboardEvent; preventDefaultCalled: boolean } {
+  let preventDefaultCalled = false;
   isTrusted = true
 ) {
   const preventDefault = vi.fn();
@@ -60,7 +66,8 @@ function createMockPasteEvent(
   return { event, preventDefault };
 }
 
-const waitForDeferredTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+const waitForDeferredTask = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('Adapter: PasteSessionCoordinator', () => {
   beforeEach(() => {
@@ -71,10 +78,25 @@ describe('Adapter: PasteSessionCoordinator', () => {
   it('does not read clipboard data for unsupported pages or targets', () => {
     const coordinator = new PasteSessionCoordinator();
     const readClipboard = vi.fn();
-    const event = { isTrusted: true, target: createMockEditor(), get clipboardData() { readClipboard(); return null; } } as unknown as ClipboardEvent;
+    const event = {
+      isTrusted: true,
+      target: createMockEditor(),
+      get clipboardData() {
+        readClipboard();
+        return null;
+      },
+    } as unknown as ClipboardEvent;
     vi.stubGlobal('window', { location: { pathname: '/org/repo/settings' } });
     coordinator.handlePasteEvent(event);
     vi.stubGlobal('window', { location: { pathname: '/org/repo/issues/42' } });
+    coordinator.handlePasteEvent({
+      isTrusted: true,
+      target: { tagName: 'INPUT' },
+      get clipboardData() {
+        readClipboard();
+        return null;
+      },
+    } as unknown as ClipboardEvent);
     coordinator.handlePasteEvent({ isTrusted: true, target: { tagName: 'INPUT' }, get clipboardData() { readClipboard(); return null; } } as unknown as ClipboardEvent);
     vi.stubGlobal('window', { location: { pathname: '/necoz-oss/safe-paste/issues/new' } });
     const lookalike = Object.assign(createMockNewIssueTitle(''), { closest: () => null });
@@ -264,15 +286,20 @@ describe('Adapter: PasteSessionCoordinator', () => {
       return { status: 'clean', findings: [] };
     };
 
-    let sessionInfoReceived: PasteSessionInfo | null = null;
+    const sessionInfoReceived: PasteSessionInfo[] = [];
     const coordinator = new PasteSessionCoordinator({
       detectFn: mockDetect,
       onFindings: (sessionInfo) => {
-        sessionInfoReceived = sessionInfo;
+        sessionInfoReceived.push(sessionInfo);
       },
     });
 
     const pastedText = 'secret_token_123';
+    const { event, preventDefaultCalled } = createMockPasteEvent(
+      editor,
+      pastedText,
+      true,
+    );
     const { event, preventDefault } = createMockPasteEvent(editor, pastedText, true);
 
     // Native browser updates editor value after paste event returns
@@ -289,24 +316,28 @@ describe('Adapter: PasteSessionCoordinator', () => {
     await waitForDeferredTask();
 
     expect(detectCallCount).toBe(1);
-    expect(sessionInfoReceived).not.toBeNull();
+    const receivedInfo = sessionInfoReceived[0];
+    if (!receivedInfo) throw new Error('Expected session info');
     // Consumer receives safe metadata only (no raw secrets or snapshot strings)
-    expect(sessionInfoReceived!.sessionId).toMatch(/^session_\d+_\d+$/);
-    expect(sessionInfoReceived!.editor).toBe(editor);
-    expect(sessionInfoReceived!.findings).toEqual(mockFindings);
-    expect(sessionInfoReceived).not.toHaveProperty('pastedText');
-    expect(sessionInfoReceived).not.toHaveProperty('snapshotValue');
+    expect(receivedInfo.sessionId).toMatch(/^session_\d+_\d+$/);
+    expect(receivedInfo.editor).toBe(editor);
+    expect(receivedInfo.findings).toEqual(mockFindings);
+    expect(receivedInfo).not.toHaveProperty('pastedText');
+    expect(receivedInfo).not.toHaveProperty('snapshotValue');
 
     const session = coordinator.getActiveSession(editor);
     expect(session).toBeDefined();
     expect(session?.status).toBe('active');
-    expect(session?.targetRange).toEqual({ start: 8, end: 8 + pastedText.length });
+    expect(session?.targetRange).toEqual({
+      start: 8,
+      end: 8 + pastedText.length,
+    });
     expect(session?.snapshotValue).toBe(`Header: ${pastedText}`);
     expect(session).not.toHaveProperty('pastedText');
 
     // Now execute redaction using sessionInfo
-    if (sessionInfoReceived) {
-      const redactResult = coordinator.executeRedaction(sessionInfoReceived);
+    if (receivedInfo) {
+      const redactResult = coordinator.executeRedaction(receivedInfo);
       expect(redactResult.success).toBe(true);
       expect(editor.value).toBe('Header: [REDACTED_PAT]_123');
       expect(session?.status).toBe('redacted');
@@ -392,7 +423,7 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
     const session = coordinator.getActiveSession(editor);
     expect(session).toBeDefined();
-    const sessionId = session!.id;
+    const sessionId = session?.id;
     expect(invalidated.length).toBe(0);
 
     // Subsequent clean paste immediately invalidates prior session
@@ -466,7 +497,7 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
   it('ensures only the currently active session can execute redaction', async () => {
     const editor = createMockEditor('');
-    let capturedSessionInfo: PasteSessionInfo | null = null;
+    const capturedSessionInfo: PasteSessionInfo[] = [];
     const coordinator = new PasteSessionCoordinator({
       detectFn: () => ({
         status: 'findings',
@@ -481,7 +512,7 @@ describe('Adapter: PasteSessionCoordinator', () => {
         ],
       }),
       onFindings: (info) => {
-        capturedSessionInfo = info;
+        capturedSessionInfo.push(info);
       },
     });
 
@@ -490,13 +521,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor.value = 'secret';
     await waitForDeferredTask();
 
-    expect(capturedSessionInfo).not.toBeNull();
+    const capturedInfo = capturedSessionInfo[0];
+    if (!capturedInfo) throw new Error('Expected captured session info');
 
     // Dismiss the session
-    coordinator.dismissSession(capturedSessionInfo!.sessionId);
+    coordinator.dismissSession(capturedInfo.sessionId);
 
     // Attempting redaction on a dismissed session must be safely rejected
-    const redactResult = coordinator.executeRedaction(capturedSessionInfo!.sessionId);
+    const redactResult = coordinator.executeRedaction(capturedInfo.sessionId);
     expect(redactResult.success).toBe(false);
     if (!redactResult.success) {
       expect(redactResult.reason).toBe('invalid_status');
@@ -578,8 +610,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
     await waitForDeferredTask();
 
-    const s1 = coordinator.getActiveSession(editor1)!;
-    const s2 = coordinator.getActiveSession(editor2)!;
+    const s1 = coordinator.getActiveSession(editor1);
+    const s2 = coordinator.getActiveSession(editor2);
+
+    if (!s1 || !s2) {
+      throw new Error('Expected both editor sessions to be active');
+    }
+
     expect(s1.status).toBe('active');
     expect(s2.status).toBe('active');
 
@@ -647,9 +684,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor.value = 'secret';
     await waitForDeferredTask();
 
-    const session = coordinator.getActiveSession(editor)!;
-    expect(session.status).toBe('active');
+    const session = coordinator.getActiveSession(editor);
 
+    if (!session) {
+      throw new Error('Expected an active session');
+    }
+
+    expect(session.status).toBe('active');
     // Detach editor from DOM
     (editor as { isConnected: boolean }).isConnected = false;
 
@@ -669,7 +710,12 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor2.value = 'secret';
     await waitForDeferredTask();
 
-    const session2 = coordinator.getActiveSession(editor2)!;
+    const session2 = coordinator.getActiveSession(editor2);
+
+    if (!session2) {
+      throw new Error('Expected an active session for editor2');
+    }
+
     (editor2 as { isConnected: boolean }).isConnected = false;
     coordinator.disposeDetachedSessions();
 
@@ -683,8 +729,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -727,8 +779,13 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
     // Simulate Turbo SPA navigation on GitHub
     mockRoot.dispatch('turbo:visit', {} as Event);
-    expect(invalidated).toEqual([findingsReceived[0]!.sessionId]);
+    const firstFinding = findingsReceived[0];
 
+    if (!firstFinding) {
+      throw new Error('Expected the first finding');
+    }
+
+    expect(invalidated).toEqual([firstFinding.sessionId]);
     // Paste still works on the new page after SPA navigation
     const editor2 = createMockEditor('');
     const { event: paste2 } = createMockPasteEvent(editor2, 'secret');
@@ -740,11 +797,16 @@ describe('Adapter: PasteSessionCoordinator', () => {
     // Full teardown cleans up active session and removes listeners (idempotent)
     cleanup();
     cleanup();
-    expect(invalidated).toEqual([
-      findingsReceived[0]!.sessionId,
-      findingsReceived[1]!.sessionId,
-    ]);
+    const secondFinding = findingsReceived[1];
 
+    if (!firstFinding || !secondFinding) {
+      throw new Error('Expected two findings');
+    }
+
+    expect(invalidated).toEqual([
+      firstFinding.sessionId,
+      secondFinding.sessionId,
+    ]);
     const editor3 = createMockEditor('');
     const { event: paste3 } = createMockPasteEvent(editor3, 'secret');
     mockRoot.dispatch('paste', paste3);
@@ -757,8 +819,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -779,8 +847,14 @@ describe('Adapter: PasteSessionCoordinator', () => {
     const listeners = new Map<string, Set<(event: Event) => void>>();
     const mockRoot = {
       addEventListener(type: string, fn: (event: Event) => void) {
-        if (!listeners.has(type)) listeners.set(type, new Set());
-        listeners.get(type)!.add(fn);
+        let callbacks = listeners.get(type);
+
+        if (!callbacks) {
+          callbacks = new Set();
+          listeners.set(type, callbacks);
+        }
+
+        callbacks.add(fn);
       },
       removeEventListener(type: string, fn: (event: Event) => void) {
         listeners.get(type)?.delete(fn);
@@ -858,7 +932,9 @@ describe('Adapter: PasteSessionCoordinator', () => {
 
       const syntheticPat = `ghp_${'a'.repeat(36)}`;
       const { event } = createMockPasteEvent(editor, syntheticPat);
-      mockDocEl.dispatchEvent({ ...event, type: 'paste' } as unknown as { type: string });
+      mockDocEl.dispatchEvent({ ...event, type: 'paste' } as unknown as {
+        type: string;
+      });
       editorElement.value = syntheticPat;
 
       // Run deferred paste verification -> mounts warning banner
@@ -867,7 +943,9 @@ describe('Adapter: PasteSessionCoordinator', () => {
       expect(hasActiveWarningBanner(editor)).toBe(true);
       expect(container.children.length).toBe(2); // textarea + banner
       expect(vi.getTimerCount()).toBe(2); // session TTL + banner auto-dismiss
-      const keydownAdditions = addSpy.mock.calls.filter(([type]) => type === 'keydown');
+      const keydownAdditions = addSpy.mock.calls.filter(
+        ([type]) => type === 'keydown',
+      );
       expect(keydownAdditions.length).toBe(1);
       const registeredKeydownHandler = keydownAdditions[0]?.[1];
 
@@ -877,7 +955,10 @@ describe('Adapter: PasteSessionCoordinator', () => {
       expect(hasActiveWarningBanner(editor)).toBe(false);
       expect(container.children).toEqual([editorElement]);
       expect(vi.getTimerCount()).toBe(0);
-      expect(removeSpy).toHaveBeenCalledWith('keydown', registeredKeydownHandler);
+      expect(removeSpy).toHaveBeenCalledWith(
+        'keydown',
+        registeredKeydownHandler,
+      );
 
       cleanup();
     } finally {
@@ -912,7 +993,11 @@ describe('Adapter: PasteSessionCoordinator', () => {
     editor.value = 'secret';
     await waitForDeferredTask();
 
-    const session = coordinator.getActiveSession(editor)!;
+    const session = coordinator.getActiveSession(editor);
+    if (!session) {
+      throw new Error('Expected an active session');
+    }
+
     expect(session.snapshotValue).toBe('secret');
 
     const result = coordinator.executeRedaction(session.id);

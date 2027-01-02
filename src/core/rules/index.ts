@@ -14,6 +14,7 @@ import {
   githubPatClassicRule,
   githubPatFineGrainedRule,
 } from './github_pat';
+import { jwtRule } from './jwt';
 import { openaiApiKeyRule } from './openai';
 
 export * from './aws';
@@ -22,6 +23,7 @@ export * from './database_url';
 export * from './jwt';
 export * from './gitlab';
 export * from './github_pat';
+export * from './jwt';
 export * from './openai';
 export * from './pem_private_key';
 
@@ -40,6 +42,10 @@ export const defaultRules: readonly DetectorRule[] = [
 ];
 
 export {
+  awsAccessKeyIdRule,
+  githubPatClassicRule,
+  githubPatFineGrainedRule,
+  openaiApiKeyRule,
   githubPatClassicRule,
   githubPatFineGrainedRule,
   githubOauthAccessTokenRule,

@@ -17,8 +17,12 @@ describe('extension manifest', () => {
 
   it('adds no API permissions, background execution, or exposed resources', () => {
     for (const field of [
-      'permissions', 'optional_permissions', 'host_permissions',
-      'optional_host_permissions', 'background', 'web_accessible_resources',
+      'permissions',
+      'optional_permissions',
+      'host_permissions',
+      'optional_host_permissions',
+      'background',
+      'web_accessible_resources',
       'externally_connectable',
     ]) {
       expect(manifest).not.toHaveProperty(field);

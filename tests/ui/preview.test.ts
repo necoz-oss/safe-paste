@@ -5,10 +5,10 @@ import { getCategoryLabel, getMaskedPreview } from '../../src/ui/preview';
 describe('UI Preview: getCategoryLabel', () => {
   it('maps known rule categories to human-friendly labels', () => {
     expect(getCategoryLabel('github_pat_classic')).toBe(
-      'GitHub Personal Access Token (Classic)'
+      'GitHub Personal Access Token (Classic)',
     );
     expect(getCategoryLabel('github_pat_fine_grained')).toBe(
-      'GitHub Personal Access Token (Fine-grained)'
+      'GitHub Personal Access Token (Fine-grained)',
     );
     expect(getCategoryLabel('github_oauth_access_token')).toBe(
       'GitHub OAuth Access Token'
@@ -27,6 +27,9 @@ describe('UI Preview: getCategoryLabel', () => {
     expect(getCategoryLabel('cloudflare_api_token')).toBe('Cloudflare API Token');
     expect(getCategoryLabel('gitlab_access_token')).toBe('GitLab Access Token');
     expect(getCategoryLabel('jwt')).toBe('JSON Web Token');
+    expect(getCategoryLabel('database_url')).toBe(
+      'Database URL with Credentials',
+    );
     expect(getCategoryLabel('database_url')).toBe('Database URL with Credentials');
     expect(getCategoryLabel('pem_private_key')).toBe('PEM Private Key');
   });

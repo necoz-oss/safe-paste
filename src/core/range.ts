@@ -28,7 +28,7 @@ export type RangeValidationResult =
  */
 export function validateRange(
   range: TextRange,
-  sourceText: string
+  sourceText: string,
 ): RangeValidationResult {
   const { start, end } = range;
   const sourceLength = sourceText.length;

@@ -149,6 +149,18 @@ export const githubPatClassicRule: DetectorRule = {
   mask: 'ghp_••••••••',
   replacementText: '[REDACTED_GITHUB_PAT]',
   *detect(text: string): Iterable<TextRange> {
+    const regex = new RegExp(GITHUB_PAT_CLASSIC_REGEX.source, 'g');
+
+    for (
+      let match = regex.exec(text);
+      match !== null;
+      match = regex.exec(text)
+    ) {
+      yield {
+        start: match.index,
+        end: match.index + match[0].length,
+      };
+    }
     yield* detectRegexRanges(text, GITHUB_PAT_CLASSIC_REGEX);
   },
 };
@@ -163,6 +175,13 @@ export const githubPatFineGrainedRule: DetectorRule = {
   mask: 'github_pat_••••••••',
   replacementText: '[REDACTED_GITHUB_PAT]',
   *detect(text: string): Iterable<TextRange> {
+    const regex = new RegExp(GITHUB_PAT_FINE_GRAINED_REGEX.source, 'g');
+
+    for (
+      let match = regex.exec(text);
+      match !== null;
+      match = regex.exec(text)
+    ) {
     yield* detectRegexRanges(text, GITHUB_PAT_FINE_GRAINED_REGEX);
   },
 };

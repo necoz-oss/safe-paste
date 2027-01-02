@@ -60,6 +60,16 @@ export const MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS = [
   '.js-comment-form',
 ] as const;
 
+/**
+ * Checks whether a URL pathname matches a GitHub issue or pull request page.
+ * Path pattern: /<owner>/<repo>/(issues|pull)(/.*)?
+ */
+export function isGitHubIssuePage(pathname?: string): boolean {
+  const path =
+    pathname ??
+    (typeof window !== 'undefined' && window.location
+      ? window.location.pathname
+      : '');
 type GitHubPage =
   | 'issue-or-pull-request'
   | 'compare-pull-request'
@@ -91,6 +101,17 @@ function matchesDiscussionEditId(el: Partial<HTMLElement>, containerSelector = D
   return Boolean(el.id && el.id === editContainer?.getAttribute('data-textarea-id'));
 }
 
+/**
+ * Validates if a target element is a supported GitHub textarea editor
+ * restricted to issue and pull request pages.
+ */
+export function isSupportedGitHubEditor(
+  target: unknown,
+  pathname?: string,
+): target is HTMLTextAreaElement {
+  if (!target || typeof target !== 'object') {
+    return false;
+  }
 function isDiscussionThreadEditor(el: Partial<HTMLElement>): boolean {
   if (el.tagName !== 'TEXTAREA') return false;
   return el.matches?.(`form:is(.js-new-comment-form, .js-discussion-comment-form) ${DISCUSSION_COMMENT_FIELD}`) === true ||

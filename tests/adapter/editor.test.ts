@@ -4,10 +4,13 @@ import {
   isSupportedGitHubEditor,
   getSupportedGitHubPage,
   extractPastedPlaintext,
+  isGitHubIssuePage,
+  isSupportedGitHubEditor,
   isTrustedEvent,
   SUPPORTED_GITHUB_EDITOR_SELECTORS,
   SUPPORTED_GITHUB_TITLE_SELECTORS,
   MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS,
+  SUPPORTED_GITHUB_EDITOR_SELECTORS,
 } from '../../src/adapter/editor';
 
 function pullRequestTitleForm(inputs: string): string {
@@ -23,12 +26,39 @@ function pullRequestTitleForm(inputs: string): string {
 }
 
 describe('Adapter: Editor Recognition & Event Helpers', () => {
+  const supportedPaths = [
+    '/org/repo/issues/new',
+    '/org/repo/issues/42',
+    '/org/repo/pull/42',
+    '/org/repo/pull/42/files',
+  ];
+  const unsupportedPaths = [
+    '',
+    '/',
+    'blank',
+    'about:blank',
+    '/settings/profile',
+    '/org/repo/settings',
+    '/org/repo',
+    '/org/repo/discussions/42',
+    '/org/repo/releases/new',
+    '/org/repo/commit/abc123',
+    '/org/repo/commits/main',
+    '/org/repo/issues-archive',
+    '/issues/123',
+  ];
   const supportedPaths = ['/org/repo/issues/new', '/org/repo/issues/42', '/org/repo/pull/42', '/org/repo/pull/42/files'];
   const unsupportedPaths = ['', '/', 'blank', 'about:blank', '/settings/profile', '/org/repo/settings', '/org/repo', '/org/repo/compare', '/org/repo/commit/abc123', '/org/repo/commits/main', '/org/repo/issues-archive', '/issues/123'];
   const otherEditorPaths = ['/org/repo/discussions/new', '/org/repo/discussions/42', '/org/repo/releases/new', '/org/repo/releases/edit/v1.0'];
 
   describe('getSupportedGitHubPage', () => {
     it('accepts issue and pull request paths and rejects unrelated or unconfigured paths', () => {
+      for (const path of [
+        ...supportedPaths,
+        '/org/repo/issues',
+        '/org/repo/issues/42?tab=comments',
+      ]) {
+        expect(isGitHubIssuePage(path), path).toBe(true);
       for (const path of [...supportedPaths, '/org/repo/issues', '/org/repo/issues/42?tab=comments']) {
         expect(getSupportedGitHubPage(path), path).toBe('issue-or-pull-request');
       }
@@ -52,6 +82,13 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
       tagName: 'TEXTAREA',
       matches: (selector: string) => selector === matched,
     }));
+    const modernEditors = MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS.map(
+      (matched) => ({
+        tagName: 'TEXTAREA',
+        matches: () => false,
+        closest: (selector: string) => (selector === matched ? {} : null),
+      }),
+    );
     const modernEditors = MODERN_GITHUB_EDITOR_CONTAINER_SELECTORS.map((matched) => ({
       tagName: 'TEXTAREA',
       matches: () => false,
@@ -85,7 +122,7 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
           expect(isSupportedGitHubEditor(editor, path), path).toBe(false);
         }
         expect(isSupportedGitHubEditor(editor)).toBe(false);
-      }
+      },
     );
 
     it('recognizes the React title input only on the New Issue route', () => {
@@ -195,7 +232,9 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
         { tagName: 'INPUT', type: 'password', name: 'issue[title]' },
         { tagName: 'INPUT', type: 'text', name: 'other', closest: () => ({}) },
         { tagName: 'DIV', className: 'js-comment-field' },
-        null, undefined, {},
+        null,
+        undefined,
+        {},
       ]) {
         expect(isSupportedGitHubEditor(target, supportedPaths[0])).toBe(false);
       }
@@ -206,7 +245,8 @@ describe('Adapter: Editor Recognition & Event Helpers', () => {
     it('extracts plaintext from ClipboardEvent clipboardData', () => {
       const mockEvent = {
         clipboardData: {
-          getData: (type: string) => (type === 'text/plain' ? 'pasted secret data' : ''),
+          getData: (type: string) =>
+            type === 'text/plain' ? 'pasted secret data' : '',
         },
       } as unknown as ClipboardEvent;
 

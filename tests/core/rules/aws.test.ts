@@ -60,6 +60,17 @@ describe('AWS Access Key ID Detector Rule', () => {
     it('detects multiple AWS Access Key IDs in the same text', () => {
       const input = `primary=${syntheticAwsKey}, temporary=${syntheticTemporaryAwsKey}, secondary=${syntheticAwsKey2}`;
       const ranges = Array.from(awsAccessKeyIdRule.detect(input));
+      expect(ranges.length).toBe(2);
+      const [firstRange, secondRange] = ranges;
+      if (!firstRange || !secondRange) {
+        throw new Error('Expected two AWS Access Key ranges');
+      }
+      expect(input.slice(firstRange.start, firstRange.end)).toBe(
+        syntheticAwsKey,
+      );
+      expect(input.slice(secondRange.start, secondRange.end)).toBe(
+        syntheticAwsKey2,
+      );
       expect(ranges.length).toBe(3);
       expect(input.slice(ranges[0]!.start, ranges[0]!.end)).toBe(syntheticAwsKey);
       expect(input.slice(ranges[1]!.start, ranges[1]!.end)).toBe(syntheticTemporaryAwsKey);
@@ -77,6 +88,15 @@ describe('AWS Access Key ID Detector Rule', () => {
 
   describe('False-positive prevention and boundary rejections', () => {
     it('rejects lowercase characters in prefix or payload', () => {
+      expect(
+        Array.from(awsAccessKeyIdRule.detect('akia0123456789ABCDEF')),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect('AKIA0123456789abcdef')),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect('AKIAiosfodnn7example')),
+      ).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect('akia0123456789ABCDEF'))).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect('AKIA0123456789abcdef'))).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect('AKIAiosfodnn7example'))).toEqual([]);
@@ -94,11 +114,27 @@ describe('AWS Access Key ID Detector Rule', () => {
     });
 
     it('rejects underscores or hyphens inside the key', () => {
-      expect(Array.from(awsAccessKeyIdRule.detect('AKIA0123_56789ABCDEF'))).toEqual([]);
-      expect(Array.from(awsAccessKeyIdRule.detect('AKIA0123-56789ABCDEF'))).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect('AKIA0123_56789ABCDEF')),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect('AKIA0123-56789ABCDEF')),
+      ).toEqual([]);
     });
 
     it('rejects keys embedded inside larger identifiers', () => {
+      expect(
+        Array.from(awsAccessKeyIdRule.detect(`MY_${syntheticAwsKey}`)),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect(`${syntheticAwsKey}_TEST`)),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect(`X${syntheticAwsKey}`)),
+      ).toEqual([]);
+      expect(
+        Array.from(awsAccessKeyIdRule.detect(`${syntheticAwsKey}Z`)),
+      ).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect(`MY_${syntheticAwsKey}`))).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect(`MY_${syntheticTemporaryAwsKey}`))).toEqual([]);
       expect(Array.from(awsAccessKeyIdRule.detect(`${syntheticAwsKey}_TEST`))).toEqual([]);
@@ -127,7 +163,8 @@ describe('AWS Access Key ID Detector Rule', () => {
 
       expect(result.status).toBe('findings');
       expect(result.findings.length).toBe(1);
-      const finding = result.findings[0]!;
+      const finding = result.findings[0];
+      if (!finding) throw new Error('Expected an AWS Access Key finding');
       expect(finding.category).toBe('aws_access_key_id');
       expect(finding.mask).toBe('AKIA••••••••');
       expect(finding.replacementText).toBe('[REDACTED_AWS_KEY]');

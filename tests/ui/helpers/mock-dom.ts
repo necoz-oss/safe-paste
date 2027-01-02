@@ -52,19 +52,26 @@ export class MockElement implements MockNode {
     return child;
   }
 
-  public insertBefore<T extends MockNode>(newChild: T, refChild: MockNode | null): T {
+  public insertBefore<T extends MockNode>(
+    newChild: T,
+    refChild: MockNode | null,
+  ): T {
     const node = newChild as unknown as MockElement | MockTextNode;
     node.parentElement = this;
     if (!refChild) {
       return this.appendChild(newChild);
     }
-    const idx = this.childNodes.indexOf(refChild as unknown as MockElement | MockTextNode);
+    const idx = this.childNodes.indexOf(
+      refChild as unknown as MockElement | MockTextNode,
+    );
     if (idx === -1) {
       return this.appendChild(newChild);
     }
     this.childNodes.splice(idx, 0, node);
     if (node.nodeType === 1) {
-      const childIdx = this.children.indexOf(refChild as unknown as MockElement);
+      const childIdx = this.children.indexOf(
+        refChild as unknown as MockElement,
+      );
       if (childIdx === -1) {
         this.children.push(node as MockElement);
       } else {
@@ -97,14 +104,20 @@ export class MockElement implements MockNode {
     this.listeners[event].push(handler);
   }
 
-  public removeEventListener(event: string, handler: (e: unknown) => void): void {
+  public removeEventListener(
+    event: string,
+    handler: (e: unknown) => void,
+  ): void {
     if (!this.listeners[event]) {
       return;
     }
     this.listeners[event] = this.listeners[event].filter((h) => h !== handler);
   }
 
-  public dispatchEvent(event: { type: string; [key: string]: unknown }): boolean {
+  public dispatchEvent(event: {
+    type: string;
+    [key: string]: unknown;
+  }): boolean {
     const handlers = this.listeners[event.type] ?? [];
     for (const h of handlers) {
       h(event);
@@ -129,7 +142,9 @@ export class MockElement implements MockNode {
     for (const child of this.children) {
       if (
         selector === child.tagName.toLowerCase() ||
-        (selector.startsWith('[') && selector.endsWith(']') && this.matchesAttr(child, selector))
+        (selector.startsWith('[') &&
+          selector.endsWith(']') &&
+          this.matchesAttr(child, selector))
       ) {
         return child;
       }
@@ -146,7 +161,9 @@ export class MockElement implements MockNode {
     for (const child of this.children) {
       if (
         selector === child.tagName.toLowerCase() ||
-        (selector.startsWith('[') && selector.endsWith(']') && this.matchesAttr(child, selector))
+        (selector.startsWith('[') &&
+          selector.endsWith(']') &&
+          this.matchesAttr(child, selector))
       ) {
         results.push(child);
       }

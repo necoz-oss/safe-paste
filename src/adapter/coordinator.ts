@@ -2,7 +2,11 @@ import type { GitHubEditor } from './editor';
 import { detect } from '../core/detect';
 import { redact } from '../core/redact';
 import type { DetectionResult, RedactionResult } from '../core/types';
-import { extractPastedPlaintext, isSupportedGitHubEditor, isTrustedEvent } from './editor';
+import {
+  extractPastedPlaintext,
+  isSupportedGitHubEditor,
+  isTrustedEvent,
+} from './editor';
 import { applyRedactionToEditor, type ReplacementResult } from './replacement';
 import {
   createPasteSession,
@@ -16,8 +20,15 @@ import {
 export interface AdapterOptions {
   readonly root?: Document | HTMLElement;
   readonly detectFn?: (text: string) => DetectionResult;
-  readonly redactFn?: (text: string, targets: Parameters<typeof redact>[1]) => RedactionResult;
+  readonly redactFn?: (
+    text: string,
+    targets: Parameters<typeof redact>[1],
+  ) => RedactionResult;
   readonly onFindings?: (sessionInfo: PasteSessionInfo) => void;
+  readonly onSessionInvalidated?: (
+    sessionId: string,
+    editor: HTMLTextAreaElement,
+  ) => void;
   readonly onSessionInvalidated?: (sessionId: string, editor: GitHubEditor) => void;
 }
 
@@ -27,10 +38,10 @@ export type SessionTarget =
   | PasteSession
   | PasteSessionInfo;
 
-interface PendingPasteWork {
+type PendingPasteWork = {
   readonly timer: ReturnType<typeof setTimeout>;
-  readonly cancel: () => void;
-}
+  cancel: () => void;
+};
 
 export class PasteSessionCoordinator {
   private readonly activeSessions = new WeakMap<GitHubEditor, PasteSession>();
@@ -38,8 +49,31 @@ export class PasteSessionCoordinator {
   private readonly pendingTimeouts = new Map<GitHubEditor, PendingPasteWork>();
   private readonly sessionTtlTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   private disposed = false;
+  private readonly activeSessions = new WeakMap<
+    HTMLTextAreaElement,
+    PasteSession
+  >();
+  private readonly sessionsById = new Map<string, PasteSession>();
+  private readonly pendingTimeouts = new Map<
+    HTMLTextAreaElement,
+    PendingPasteWork
+  >();
+  private readonly sessionTtlTimeouts = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
 
   private readonly detectFn: (text: string) => DetectionResult;
+  private readonly redactFn: (
+    text: string,
+    targets: Parameters<typeof redact>[1],
+  ) => RedactionResult;
+  private readonly onFindings:
+    | ((sessionInfo: PasteSessionInfo) => void)
+    | undefined;
+  private readonly onSessionInvalidated:
+    | ((sessionId: string, editor: HTMLTextAreaElement) => void)
+    | undefined;
   private readonly redactFn: (text: string, targets: Parameters<typeof redact>[1]) => RedactionResult;
   private readonly onFindings: ((sessionInfo: PasteSessionInfo) => void) | undefined;
   private readonly onSessionInvalidated: ((sessionId: string, editor: GitHubEditor) => void) | undefined;
@@ -55,6 +89,9 @@ export class PasteSessionCoordinator {
     return this.disposed;
   }
 
+  public getActiveSession(
+    editor: HTMLTextAreaElement,
+  ): PasteSession | undefined {
   public getActiveSession(editor: GitHubEditor): PasteSession | undefined {
     return this.activeSessions.get(editor);
   }
@@ -71,7 +108,10 @@ export class PasteSessionCoordinator {
    * Centralized disposal helper: cancels timers, removes session mappings,
    * transitions status, notifies invalidation listeners, and clears sensitive in-memory strings.
    */
-  public disposeSession(session: PasteSession, status: SessionStatus = 'dismissed'): void {
+  public disposeSession(
+    session: PasteSession,
+    status: SessionStatus = 'dismissed',
+  ): void {
     const wasActive = session.status === 'active';
     const ttlTimer = this.sessionTtlTimeouts.get(session.id);
     if (ttlTimer !== undefined) {
@@ -100,7 +140,10 @@ export class PasteSessionCoordinator {
    */
   public disposeDetachedSessions(): void {
     for (const session of Array.from(this.sessionsById.values())) {
-      if (typeof session.editor.isConnected === 'boolean' && !session.editor.isConnected) {
+      if (
+        typeof session.editor.isConnected === 'boolean' &&
+        !session.editor.isConnected
+      ) {
         this.disposeSession(session, 'stale');
       }
     }
@@ -200,7 +243,11 @@ export class PasteSessionCoordinator {
       const capturedPrePaste = prePasteValue;
       releasePendingCaptures();
 
-      if (this.disposed || capturedPasted === null || capturedPrePaste === null) {
+      if (
+        this.disposed ||
+        capturedPasted === null ||
+        capturedPrePaste === null
+      ) {
         return;
       }
 
@@ -287,7 +334,10 @@ export class PasteSessionCoordinator {
    * Executes redaction for an active session. Ensures that only the currently active
    * session can perform redaction and releases sensitive data immediately upon completion.
    */
-  public executeRedaction(target: SessionTarget, now?: number): ReplacementResult {
+  public executeRedaction(
+    target: SessionTarget,
+    now?: number,
+  ): ReplacementResult {
     const session = this.resolveSession(target);
 
     if (this.disposed) {
@@ -303,8 +353,7 @@ export class PasteSessionCoordinator {
 
     // Validate that session exists, is active, and is the current active session for its editor
     if (
-      !session ||
-      session.status !== 'active' ||
+      session?.status !== 'active' ||
       this.activeSessions.get(session.editor) !== session
     ) {
       if (session) {
@@ -358,7 +407,7 @@ export class PasteSessionCoordinator {
  */
 export function attachCoordinatorLifecycle(
   coordinator: PasteSessionCoordinator,
-  root: Document | HTMLElement = document
+  root: Document | HTMLElement = document,
 ): () => void {
   let cleanedUp = false;
 
@@ -376,7 +425,8 @@ export function attachCoordinatorLifecycle(
   root.addEventListener('pjax:start', navigationListener);
 
   const win =
-    typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+    typeof window !== 'undefined' &&
+    typeof window.addEventListener === 'function'
       ? window
       : undefined;
   if (win) {
