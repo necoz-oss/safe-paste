@@ -225,17 +225,55 @@ describe('Paste and redaction on the new editor surfaces', () => {
   });
 
   it.each([
+    ['newDiscussion', newDiscussionPath, 'input[type="search"]'],
+    ['newDiscussion', newDiscussionPath, '[name="poll_option"]'],
+    ['newDiscussion', newDiscussionPath, '[name="custom_question"]'],
+    ['newDiscussion', '/org/repo/discussions/new/choose', '#js-discussion-title'],
+    ['discussionThread', discussionPath, '#other-editor'],
+    ['discussionThread', discussionPath, '[contenteditable]'],
+    ['releaseEditor', newReleasePath, '#release_name'],
+    ['releaseEditor', editReleasePath, 'input[type="search"]'],
+    ['releaseEditor', '/org/repo/releases/tag/v1', '#release_body'],
+    ['releaseEditor', '/org/repo/settings', '#release_body'],
+  ] as const)('ignores %s on %s at %s before reading the clipboard', (fixture, pathname, selector) => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { location: { pathname } });
+    const target = loadFixture(fixture).querySelector(selector);
+    expect(target).not.toBeNull();
+    const getData = vi.fn(() => `ghp_${'a'.repeat(36)}`);
+    const preventDefault = vi.fn();
+    const onFindings = vi.fn();
+    const coordinator = new PasteSessionCoordinator({ onFindings });
+
+    try {
+      coordinator.handlePasteEvent({
+        target, isTrusted: true, clipboardData: { getData }, preventDefault,
+      } as unknown as ClipboardEvent);
+      vi.advanceTimersByTime(0);
+      expect(getData).not.toHaveBeenCalled();
+      expect(preventDefault).not.toHaveBeenCalled();
+      expect(onFindings).not.toHaveBeenCalled();
+    } finally {
+      coordinator.disposeAll();
+    }
+  });
+
+  it.each([
     { fixture: 'newDiscussion', pathname: newDiscussionPath, selector: '#js-discussion-title', separator: '' },
     { fixture: 'newDiscussion', pathname: newDiscussionPath, selector: '#js-discussion-body', separator: '\n' },
     { fixture: 'discussionThread', pathname: discussionPath, selector: '[data-editor="comment"]', separator: '\n' },
+    { fixture: 'discussionThread', pathname: discussionPath, selector: '[data-editor="reply"]', separator: '\n' },
+    { fixture: 'discussionThread', pathname: discussionPath, selector: '[data-editor="edit-discussion"]', separator: '\n' },
+    { fixture: 'discussionThread', pathname: discussionPath, selector: '[data-editor="edit-comment"]', separator: '\n' },
     { fixture: 'organizationNew', pathname: organizationNewPath, selector: 'form#new_discussion #js-discussion-title', separator: '' },
     { fixture: 'organizationNew', pathname: organizationNewPath, selector: 'form#new_discussion #js-discussion-body', separator: '\n' },
     { fixture: 'organizationDiscussion', pathname: organizationDiscussionPath, selector: '#discussion_title', separator: '' },
     { fixture: 'organizationDiscussion', pathname: organizationDiscussionPath, selector: '#new_comment_field', separator: '\n' },
     { fixture: 'organizationReply', pathname: organizationDiscussionPath, selector: '#discussion-20343577-comment', separator: '\n' },
     { fixture: 'organizationBody', pathname: organizationBodyPath, selector: 'form textarea[name="discussion[body]"]', separator: '\n' },
+    { fixture: 'releaseEditor', pathname: newReleasePath, selector: '#release_body', separator: '\n' },
     { fixture: 'releaseEditor', pathname: editReleasePath, selector: '#release_body', separator: '\n' },
-  ] as const)('verifies native insertion and authorizes one redaction for $selector', ({
+  ] as const)('checks simulated insertion and one redaction on $pathname for $selector', ({
     fixture, pathname, selector, separator,
   }) => {
     vi.useFakeTimers();
@@ -286,19 +324,24 @@ describe('Paste and redaction on the new editor surfaces', () => {
       editor.value = `before line ${separator}${secret} after`;
       vi.advanceTimersByTime(0);
       const firstSession = coordinator.getActiveSession(editor)!;
+      const inputListener = vi.fn();
+      editor.addEventListener('input', inputListener);
       editor.value += ' edited';
       expect(coordinator.executeRedaction(firstSession)).toMatchObject({ success: false, reason: 'stale' });
       expect(editor.value).toBe(`before line ${separator}${secret} after edited`);
+      expect(inputListener).not.toHaveBeenCalled();
 
       editor.value = 'before OLD after';
       coordinator.handlePasteEvent(paste as unknown as ClipboardEvent);
       editor.value = `before line ${separator}${secret} after`;
       vi.advanceTimersByTime(0);
-      const inputListener = vi.fn();
-      editor.addEventListener('input', inputListener);
+      inputListener.mockClear();
       expect(coordinator.executeRedaction(editor).success).toBe(true);
       expect(editor.value).toBe(`before line ${separator}[REDACTED_GITHUB_PAT] after`);
+      const caret = editor.value.length - ' after'.length;
+      expect([editor.selectionStart, editor.selectionEnd]).toEqual([caret, caret]);
       expect(inputListener).toHaveBeenCalledOnce();
+      expect(inputListener.mock.calls[0]?.[0].bubbles).toBe(true);
       expect(coordinator.executeRedaction(editor).success).toBe(false);
     } finally {
       coordinator.disposeAll();
